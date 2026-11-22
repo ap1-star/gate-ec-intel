@@ -2,6 +2,27 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Rebuilt from src/ by npm run build. Other dist/ files are required research assets.
+/dist/appearance.js
+/dist/index.html
+/dist/foundation.js
+/dist/interface.js
+/dist/interface.css
+/dist/features.js
+/dist/features.css
+/dist/recruitment-sw.js
+/dist/startup.js
+/dist/study-priorities.csv
+/dist/study-priorities.json
+/dist/server/
+/dist/career-atlas*.json
+
+# Distribution copies and local audit/runtime artifacts do not belong in source control.
+*.zip
+/*.tar.gz
+*.log
+/security-audit/
 *.session-secret
 research/imported/scoreline/raw/_next/
 research/imported/scoreline/raw/**/index.html
