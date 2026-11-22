@@ -9,6 +9,7 @@ import {createPersonalFeature} from '../src/features/personal.mjs';
 import {createPyqFeature} from '../src/features/pyq.mjs';
 import {createRecruitmentFeature} from '../src/features/recruitment.mjs';
 import {createAtlasFeature} from '../src/features/atlas.mjs';
+import {createStudyPlannerFeature} from '../src/features/study-planner.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 export const PART2_CHECKPOINT='39140840451e516513c1edfa4110522fa7667991';
 const baselineManifest=JSON.parse(readFileSync(new URL('../vendor/aurora-baseline-manifest.json',import.meta.url),'utf8'));
@@ -53,15 +54,21 @@ export function createResearchHost({theme='obsidian',baseline=false,features=tru
  window.TerminalFeatureSession=session;
  const base=window.TerminalResearchBridge;
  const bridge={...base,params:()=>new URLSearchParams(context.location.hash.split('?')[1]||''),session:()=>session,api:async()=>{throw Error('The published account backend is not connected.')},refreshSession:async()=>session,navigate(id,values={}){context.location.hash='#'+id+'?'+new URLSearchParams(values);run('render()')}};
+ function inBrowserGlobals(fn){
+  const values={location:context.location,localStorage:window.localStorage,document};
+  const previous=new Map(Object.keys(values).map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  for(const [key,value]of Object.entries(values))Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
+  try{return fn();}finally{for(const [key,descriptor]of previous)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}
+ }
  let modules=[];
- if(features&&!baseline){modules=[createCareerFeature(bridge),createPersonalFeature(bridge),createPyqFeature(bridge),createRecruitmentFeature(bridge),createAtlasFeature(bridge)];for(const feature of modules)base.register(feature);base.installQuestionFilter(rows=>modules[2].filterRows(rows));}
+ if(features&&!baseline){const study=createStudyPlannerFeature(bridge);for(const [key,value]of Object.entries(study))if(typeof value==='function')study[key]=(...args)=>inBrowserGlobals(()=>value(...args));modules=[createCareerFeature(bridge),createPersonalFeature(bridge),createPyqFeature(bridge),createRecruitmentFeature(bridge),createAtlasFeature(bridge),study];window.TerminalStudyView=study;for(const feature of modules)base.register(feature);base.installQuestionFilter(rows=>modules[2].filterRows(rows));}
  function render(route='monitor',params={}){context.location.hash='#'+route+(Object.keys(params).length?'?'+new URLSearchParams(params):'');run('render()');return element('#content').innerHTML;}
  function markup(){
   let content=element('#content').innerHTML;
   if(!baseline){const viz=window.TerminalVisualization;content=content.replace(/<button\b([^>]*data-ui-heat="([^"]*)"[^>]*)>/g,(_match,attrs,value)=>{const background=viz.heatColor(value==='missing'?null:Number(value),theme),foreground=viz.textFor(background,theme);return '<button'+attrs.replace(/style="([^"]*)"/,(_style,css)=>'style="'+css+';background:'+background+';color:'+foreground+'"')+'>';});}
   const select=(id,label,values)=>'<label>'+label+' <select id="'+id+'">'+values.map(value=>'<option '+(String(value)===String(element('#'+id).value)?'selected':'')+'>'+value+'</option>').join('')+'</select></label>';
   const scope='<div class="scope-bar filter-bar"><span class="filter-label">Scope</span>'+select('from','From',run('R.years'))+select('to','To',run('R.years'))+select('subject','Subject',['all',...run('R.subjects')])+select('quality','Review',['all','clear','changed'])+'<button class="button" id="reset">Reset</button></div>';
-  return '<aside id="appSidebar">'+element('body>aside').innerHTML+'</aside><div class="app"><header>'+element('header').innerHTML+'</header><main id="mainContent"><div class="page-top"><div>'+element('.page-top>div:first-child').innerHTML+'</div></div>'+(element('.scope-bar').hidden?'':scope)+'<div id="content">'+content+'</div><footer>'+element('footer').innerHTML+'</footer></main></div>';
+  return '<aside id="appSidebar">'+element('body>aside').innerHTML+'</aside><div class="app"><header>'+element('header').innerHTML+'</header><main id="mainContent">'+(element('#audienceModes').hidden?'':'<div id="audienceModes">'+element('#audienceModes').innerHTML+'</div>')+'<div class="page-top"><div>'+element('.page-top>div:first-child').innerHTML+'</div></div>'+(element('.scope-bar').hidden?'':scope)+'<div id="content">'+content+'</div><footer>'+element('footer').innerHTML+'</footer></main></div>';
  }
  return {context,document,window,elements,element,handlers,run,render,markup,modules,storage};
 }

@@ -21,7 +21,7 @@ test('five task groups retain every route while nested navigation uses labels in
  assert.equal((html.match(/class="nav-workspace-group/g)||[]).length,5);
  for(const match of html.matchAll(/<nav\b[^>]*class="primary-nav nav-workspace-children"[^>]*>([\s\S]*?)<\/nav>/g))assert.ok(!match[1].includes('ui-icon'));
  const searchable=Array.from(catalog.commandEntries(false)).flatMap(entry=>Array.from(entry.routes));
- assert.equal(searchable.length,40);assert.equal(new Set(searchable).size,40);
+ assert.equal(searchable.length,41);assert.equal(new Set(searchable).size,41);
  for(const route of ['opportunities','placements','companies','gate-reports','psu-evidence','bits-offers','career-sources'])assert(searchable.includes(route));
  for(const route of searchable){assert.ok(catalog.sectionFor(route));assert.equal(catalog.resolve(route).status,'available');}
  assert.equal(catalog.sectionFor('rank-predictor').id,'career');assert.equal(catalog.sectionFor('profile').id,'personal');
@@ -36,7 +36,8 @@ test('the current task group opens automatically and the previous automatic grou
  assert.deepEqual(openGroups(sidebar(host,'rank')),['career']);
  const detail=sidebar(host,'recruitment-detail');assert.deepEqual(openGroups(detail),['career']);
  assert.match(detail,/<a href="#recruitment" class="selected" aria-current="page"/);
- assert.deepEqual(openGroups(sidebar(host,'planner')),['personal']);
+ assert.deepEqual(openGroups(sidebar(host,'study-plan')),['personal']);
+ assert.deepEqual(openGroups(sidebar(host,'planner')),['research']);
  assert.deepEqual(openGroups(sidebar(host,'evidence')),['system']);
 });
 
@@ -48,7 +49,7 @@ test('manual expansion is remembered only in session storage and closed active g
  sidebar(host,'rank');toggle(host,'career',true);
  assert.deepEqual(openGroups(sidebar(host,'rank')),[]);
  assert.deepEqual(openGroups(sidebar(host,'admissions')),[]);
- assert.deepEqual(openGroups(sidebar(host,'planner')),['personal']);
+ assert.deepEqual(openGroups(sidebar(host,'study-plan')),['personal']);
  assert.deepEqual(openGroups(sidebar(host,'rank')),['career']);
 });
 

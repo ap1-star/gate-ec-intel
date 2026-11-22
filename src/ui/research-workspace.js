@@ -292,18 +292,23 @@ function updateContext() {
 render = function() {
   const focusToken=captureWorkspaceFocus();
   const previousRoute=ui.state.renderedRoute;
-  const requested=location.hash.slice(1).split('?')[0]||'monitor';
+  const requested=location.hash.slice(1).split('?')[0]||'planner';
   const resolved=routeCatalog.resolve(requested);
   view=resolved.status==='available'&&routeFunctions[resolved.id]?resolved.id:'unavailable';
+  const studyView=window.TerminalStudyView;studyView?.beforeRender(view);
   ui.state.requested=resolved;
   document.body.className='ui-ready research-app'+(ui.state.collapsed?' sidebar-collapsed':'')+(contextVisible?' context-open':'');
   document.body.dataset.route=view;
   ui.AppShell();
+  const modeHost=document.getElementById('audienceModes'),showModes=routeCatalog.sectionFor(view)?.id==='research'||view==='evidence';
+  if(modeHost){modeHost.hidden=!showModes;modeHost.innerHTML=studyView?.modeHtml(view)||'';}
+  const contentPanel=document.getElementById('content');
+  if(showModes&&studyView){contentPanel.setAttribute('role','tabpanel');contentPanel.setAttribute('aria-labelledby',view==='planner'?'studyPlannerTab':'researchLabTab');}else{contentPanel.removeAttribute('role');contentPanel.removeAttribute('aria-labelledby');}
   if(!['monitor','explorer','subjects','topics','questions','lab','distributions','inference','responses','compare','difficulty','scenarios','audit','reports','evidence'].includes(view))document.querySelectorAll('[data-ui-action="save"],[data-ui-action="share"]').forEach(button=>button.hidden=true);
   document.querySelector('.page-top>div:first-child').innerHTML=C.PageHeader({title:ui.names[view],description:ui.descriptions[view],eyebrow:view==='monitor'?'GATE EC / Historical intelligence':ui.activeGroup().label});
   document.querySelector('.page-actions').hidden=true;
-  document.querySelector('.scope-bar').hidden=view.startsWith('recruitment')||['opportunities','placements','companies','gate-reports','psu-evidence','bits-offers','career-sources','technical-exams','recruiters','inference','responses','evidence','settings','unavailable','rank','admissions','institutes','psu','dashboard','profile','planner','mocks','reminders','forum','admin'].includes(view);
-  $('#content').innerHTML=ui.secondaryNavigation()+routeFunctions[view]();
+  document.querySelector('.scope-bar').hidden=view.startsWith('recruitment')||['opportunities','placements','companies','gate-reports','psu-evidence','bits-offers','career-sources','technical-exams','recruiters','inference','responses','evidence','settings','unavailable','rank','admissions','institutes','psu','dashboard','profile','planner','study-plan','mocks','reminders','forum','admin'].includes(view);
+  $('#content').innerHTML=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?studyView?.helpHtml(view)||'':'')+ui.secondaryNavigation()+routeFunctions[view]();
   updateContext();
   hydratePanels();
   window.TerminalVisualization.apply(document.querySelector('#content'),theme);
@@ -317,6 +322,7 @@ render = function() {
   else restoreWorkspaceFocus(focusToken);
   ui.state.renderedRoute=view;
   window.TerminalFeatureHost?.afterRender(view);
+  studyView?.afterShellRender();
 };
 commands = function() {
   const value=$('#commandInput').value.trim().toLowerCase();
@@ -587,8 +593,8 @@ window.addEventListener('keydown',event=>{
   else if(!event.shiftKey&&(index<0||index===controls.length-1)){event.preventDefault();controls[0]?.focus();}
  }
 },true);
-window.TerminalBoot.ready=true;
-document.getElementById('startupState')?.remove();
+// The startup loader completes after public features are registered.
+// Keep the loading/failure fallback until features.js has initialized.
 document.getElementById('appSidebar')?.setAttribute('aria-label','Application navigation');
 
 const importResponsesBeforeShell=importResponses;
@@ -604,6 +610,13 @@ window.TerminalResearchBridge={
  subjects:()=>R.subjects,topics:subject=>[...new Set(R.questions.filter(q=>q.subject===subject).map(q=>q.topic_family))].sort(),
  query:()=>query,sort:()=>databaseSort,verdict:()=>verdict,difficultyBand:()=>difficultyQuestionBand,page:()=>page,setPage:value=>{page=value;},band:score=>toughBand(score),
  currentRoute:()=>view,
+ applyResearchParams(params){
+  clearQuestionContext();query='';verdict='all';difficultyQuestionBand='all';
+  for(const key of ['from','to'])if(params.has(key)&&R.years.includes(Number(params.get(key))))$('#'+key).value=params.get(key);
+  if(params.has('subject')&&(params.get('subject')==='all'||R.subjects.includes(params.get('subject')))){$('#subject').value=params.get('subject');if(R.subjects.includes(params.get('subject'))){researchState.subject=params.get('subject');researchState.tab='descriptive';}}
+  if(['all','clear','changed'].includes(params.get('quality')))$('#quality').value=params.get('quality');
+  if(Number($('#from').value)>Number($('#to').value))$('#to').value=$('#from').value;page=0;
+ },
  applyQuestionParams(params){
   if(params.has('subject')&&R.subjects.includes(params.get('subject'))){$('#from').value=R.years[0];$('#to').value=R.years.at(-1);clearQuestionContext();$('#subject').value=params.get('subject');query='';verdict='all';difficultyQuestionBand='all';}
   if(params.has('year')&&R.years.includes(Number(params.get('year'))))$('#from').value=$('#to').value=params.get('year');

@@ -91,13 +91,13 @@ test('actual SQLite API records drive personal and PYQ feature forms, views and 
  });
 
  await t.test('planner form creates calendar-date tasks and completion button persists its boolean',async()=>{
-  location.hash='#planner';await personal.load('planner');assert.match(personal.renderers.planner(),/No saved tasks/);
+  location.hash='#study-plan';await personal.load('study-plan');assert.match(personal.renderers['study-plan'](),/No saved tasks/);
   await personal.handleSubmit(formEvent('planner',{title:'Disposable plan <one>',mode:'daily',startDate:'2026-11-16',endDate:'2026-11-18',dailyMinutes:'60',weekday:'1',subject:question.subject,topic:question.topic_family}));
   const data=await client('/api/planner');assert.equal(data.plans.length,1);assert.equal(data.plans[0].title,'Disposable plan <one>');assert.equal(data.tasks.length,3);
   assert.deepEqual(data.tasks.map(task=>task.date),['2026-11-16','2026-11-17','2026-11-18']);assert(data.tasks.every(task=>task.minutes===60&&task.subject===question.subject&&task.topic===question.topic_family));firstTask=data.tasks[0];
-  assert.match(personal.renderers.planner(),new RegExp('data-personal-id="'+firstTask.id+'"'));assert(!personal.renderers.planner().includes('No saved tasks'));
+  assert.match(personal.renderers['study-plan'](),new RegExp('data-personal-id="'+firstTask.id+'"'));assert(!personal.renderers['study-plan']().includes('No saved tasks'));
   await personal.handleClick(clickEvent('[data-personal-action]',{personalAction:'toggle-task',personalId:firstTask.id,personalCompleted:'true'}));
-  const persisted=await client('/api/planner');assert.equal(persisted.tasks.find(task=>task.id===firstTask.id).completed,true);assert.match(personal.renderers.planner(),/Mark incomplete/);
+  const persisted=await client('/api/planner');assert.equal(persisted.tasks.find(task=>task.id===firstTask.id).completed,true);assert.match(personal.renderers['study-plan'](),/Mark incomplete/);
   assert(calls.some(call=>call.path==='/api/planner/'+firstTask.id&&call.method==='PATCH'&&call.body.completed===true));
  });
 
@@ -134,7 +134,7 @@ test('actual SQLite API records drive personal and PYQ feature forms, views and 
   await pyq.load();releaseBookmark();await oldLoad;assert.equal(pyq.state.loadedFor,session.user.id);assert.equal(pyq.state.bookmarks.length,0);assert.equal(pyq.state.collections.length,0);
   for(const path of ['/api/bookmarks','/api/collections','/api/mocks'])assert.equal((await client(path)).items.length,0,path+' belongs to the second account');
   assert.equal((await client('/api/planner')).tasks.length,0);await personal.load('mocks',true);assert(!personal.renderers.mocks().includes('Disposable &lt;mock&gt; one'));
-  await personal.load('planner',true);assert.match(personal.renderers.planner(),/No saved tasks/);
+  await personal.load('study-plan',true);assert.match(personal.renderers['study-plan'](),/No saved tasks/);
   await assert.rejects(()=>client('/api/planner/'+firstTask.id,{method:'PATCH',body:{completed:false}}),error=>error.status===404);
   await assert.rejects(()=>client('/api/bookmarks',{method:'POST',body:{targetType:'question',targetId:question.id,collectionId:firstCollection.id}}),error=>error.status===404);
   location.hash='#questions?collection=bookmarks';assert(!pyq.renderers.questions().includes('Private &lt;revision&gt; set'));

@@ -25,7 +25,7 @@ test('bundled host retains a newer authenticated session when startup anonymous 
  startup.resolve(response({status:'anonymous',user:null,csrfToken:null,capabilities:{}}));
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(app.window.TerminalFeatureSession.status,'authenticated');assert.equal(app.window.TerminalFeatureSession.user.id,'current-user');
- assert.ok(app.routes.includes('questions'));assert.ok(app.routes.includes('rank'));assert.ok(app.routes.includes('planner'));assert.ok(app.renders()>=2);
+ assert.ok(app.routes.includes('questions'));assert.ok(app.routes.includes('rank'));assert.ok(app.routes.includes('planner'));assert.ok(app.routes.includes('study-plan'));assert.ok(app.renders()>=2);
 });
 
 test('bundled host treats a static HTML API fallback as unavailable while keeping public modules registered',async()=>{

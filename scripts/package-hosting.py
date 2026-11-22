@@ -52,8 +52,8 @@ with zipfile.ZipFile(SOURCE, "w", compression=zipfile.ZIP_DEFLATED, compressleve
 
 html = (ROOT / "public/index.html").read_text(encoding="utf-8")
 assert 'src="hosting-mode.js"' not in html, "Do not enable static mode in the full app"
-assert html.count('<script src="features.js"></script>') == 1
-drop_html = html.replace('<script src="features.js"></script>', '<script src="hosting-mode.js"></script><script src="features.js"></script>')
+assert html.count('<script src="startup.js"></script>') == 1
+drop_html = html.replace('<script src="startup.js"></script>', '<script src="hosting-mode.js"></script><script src="startup.js"></script>')
 with zipfile.ZipFile(DROP, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
     for path in sorted((ROOT / "public").rglob("*")):
         if path.is_file() and not path.is_symlink():

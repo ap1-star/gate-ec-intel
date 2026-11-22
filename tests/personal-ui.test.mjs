@@ -41,6 +41,15 @@ test('unavailable and anonymous private workspaces never display fabricated acco
 test('API failure remains an error rather than an empty discussion',async()=>{
  const f=fixture(async()=>{throw Error('Database unavailable');},{status:'anonymous',capabilities:{}});await f.ui.load('forum');const html=f.ui.renderers.forum();assert(html.includes('Database unavailable'));assert(!html.includes('No matching discussions'));
 });
+
+test('ChatGPT sign-in returns to the private dated schedule rather than the public priority planner',()=>{
+ for(const portable of [false,true]){
+  const guest=fixture(async()=>{throw Error('Unexpected API call');},{status:'anonymous',capabilities:{platformAuth:true,credentialAuth:portable}});
+  const signInLink=html=>new URL(html.match(/href="([^"]+)" target="_top">Continue with ChatGPT/)?.[1],'https://terminal.example.test');
+  const schedule=signInLink(guest.ui.renderers['study-plan']());assert.equal(schedule.searchParams.get('return_to'),'/#study-plan');assert.equal(schedule.pathname,portable?'/auth/chatgpt':'/signin-with-chatgpt');
+  assert.equal(signInLink(guest.ui.renderers.dashboard()).searchParams.get('return_to'),'/#dashboard','other private workspace return destinations are preserved');
+ }
+});
 test('public forum text is escaped and owner data is not requested for a member',async()=>{
  let adminCalls=0;const f=fixture(async path=>{if(path.startsWith('/api/admin'))adminCalls++;return {items:[{id:'t',title:'<img src=x onerror=1>',body:'<script>alert(1)</script>',subject:'Networks',tags:['<tag>'],votes:0,replyCount:0,createdAt:'2026-11-01T00:00:00Z',authorDisplayName:'<author>'}],total:1};});
  await f.ui.load('forum');const html=f.ui.renderers.forum();assert(!html.includes('<script>'));assert(html.includes('&lt;script&gt;'));assert(html.includes('&lt;author&gt;'));await f.ui.load('admin');assert.equal(adminCalls,0);assert(f.ui.renderers.admin().includes('Owner access required'));
@@ -62,7 +71,7 @@ test('reply responses and mutation errors cannot repopulate the next account',as
  let resolveReply,rejectMutation;const reply=new Promise(r=>resolveReply=r),mutation=new Promise((_,r)=>rejectMutation=r);let mutated=false;
  const f=fixture(async(path,options)=>{if(path.split('?')[0].endsWith('/replies'))return reply;if(options?.method==='PATCH'){mutated=true;return mutation;}if(path.startsWith('/api/planner'))return {tasks:[],plans:[]};return {items:[{id:'t',title:'Discussion',body:'Body',subject:'Networks',createdAt:'2026-11-01',votes:0,replyCount:0}],total:1};});
  await f.ui.load('forum');const pendingReply=f.ui.handleClick(click('toggle-replies','t'));f.setSession(auth('b'));f.ui.resetUser();await f.ui.load('forum');resolveReply({items:[{id:'r',body:'PRIVATE_OLD_REPLY',authorDisplayName:'A'}]});await pendingReply;assert(!f.ui.renderers.forum().includes('PRIVATE_OLD_REPLY'));
- await f.ui.load('planner');const pendingMutation=f.ui.handleClick(click('toggle-task','x'));assert.equal(mutated,true);f.setSession(auth('c'));f.ui.resetUser();await f.ui.load('planner');rejectMutation(Error('OLD_ACCOUNT_ERROR'));await pendingMutation;assert(!f.ui.renderers.planner().includes('OLD_ACCOUNT_ERROR'));
+ await f.ui.load('study-plan');const pendingMutation=f.ui.handleClick(click('toggle-task','x'));assert.equal(mutated,true);f.setSession(auth('c'));f.ui.resetUser();await f.ui.load('study-plan');rejectMutation(Error('OLD_ACCOUNT_ERROR'));await pendingMutation;assert(!f.ui.renderers['study-plan']().includes('OLD_ACCOUNT_ERROR'));
 });
 test('private histories collect every page before calculating 101-attempt and 366-task summaries',async()=>{
  const tasks=buildStudyTasks({mode:'daily',startDate:'2026-12-31',endDate:'2027-12-31',dailyMinutes:60,subject:'Networks',topic:'Circuits'}).map((t,i)=>({...t,id:'task-'+i,completed:i<101}));
@@ -77,7 +86,7 @@ test('private histories collect every page before calculating 101-attempt and 36
  });
  await f.ui.load('mocks');const mockHtml=f.ui.renderers.mocks();assert(mockHtml.includes('Recorded mock 100'));assert.match(mockHtml,/<span class="metric-label">Recorded attempts<\/span><strong class="metric-number">101<\/strong>/);assert.match(mockHtml,/<span class="metric-label">Mean normalized marks<\/span><strong class="metric-number">50.5<\/strong>/);
  assert.deepEqual(calls.filter(x=>x.pathname==='/api/mocks').map(x=>Number(x.searchParams.get('offset'))),[0,100]);
- await f.ui.load('planner');const plannerHtml=f.ui.renderers.planner();assert(plannerHtml.includes('2027-12-31'));assert.match(plannerHtml,/<span class="metric-label">Scheduled tasks<\/span><strong class="metric-number">366<\/strong>/);assert.match(plannerHtml,/<span class="metric-label">Planned duration<\/span><strong class="metric-number">21,960<span> min<\/span>/);
+ await f.ui.load('study-plan');const plannerHtml=f.ui.renderers['study-plan']();assert(plannerHtml.includes('2027-12-31'));assert.match(plannerHtml,/<span class="metric-label">Scheduled tasks<\/span><strong class="metric-number">366<\/strong>/);assert.match(plannerHtml,/<span class="metric-label">Planned duration<\/span><strong class="metric-number">21,960<span> min<\/span>/);
  const pages=calls.filter(x=>x.pathname==='/api/planner');assert.equal(pages[0].searchParams.get('limit'),'520');assert.deepEqual(pages.map(x=>Number(x.searchParams.get('offset'))),[0,100,200,300]);
 });
 test('reminder, notification and mock-deadline ledgers also collect later pages',async()=>{

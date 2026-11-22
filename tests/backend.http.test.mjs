@@ -13,7 +13,10 @@ test('local HTTP server serves one application and performs real cookie-authenti
  let output='';
  try{
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Local server startup timed out: '+output)),15000);child.stdout.on('data',chunk=>{output+=chunk;if(output.includes('Local: ')){clearTimeout(timer);resolve();}});child.stderr.on('data',chunk=>{output+=chunk});child.once('exit',code=>{clearTimeout(timer);reject(new Error('Local server exited: '+code+' '+output));});});
-  const home=await fetch(origin+'/');assert.equal(home.status,200);assert.match(await home.text(),/features\.js/);
+  const home=await fetch(origin+'/');assert.equal(home.status,200);const html=await home.text();assert.match(html,/<script\b[^>]*src="startup\.js"[^>]*>/);
+  const startup=await fetch(origin+'/startup.js');assert.equal(startup.status,200);assert.match(startup.headers.get('content-type'),/javascript/);
+  const startupSource=await startup.text(),manifest=startupSource.match(/const scripts=(\[[^\]]+\])/);assert(manifest,'the sequential loader declares its application dependencies');
+  const dependencies=JSON.parse(manifest[1].replaceAll("'",'"'));assert.equal(dependencies.at(-1),'features.js');for(const dependency of ['research-data.js','interface.js'])assert(dependencies.includes(dependency)&&dependencies.indexOf(dependency)<dependencies.indexOf('features.js'));assert.equal(new Set(dependencies).size,dependencies.length);
   const script=await fetch(origin+'/features.js');assert.equal(script.status,200);assert.match(script.headers.get('content-type'),/javascript/);
   const registration=await fetch(origin+'/api/dev/register',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({username:'http_test',password:'DisposableHttpPassword123!',displayName:'HTTP fixture'})});
   assert.equal(registration.status,201);const cookie=registration.headers.get('set-cookie').split(';')[0],registered=await registration.json();assert.ok(/HttpOnly/.test(registration.headers.get('set-cookie')));

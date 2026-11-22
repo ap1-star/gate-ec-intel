@@ -124,7 +124,7 @@ test('shell updates preserve unchanged DOM containers; filter/search setup retai
 const originalRouteIds = ['monitor', 'explorer', 'subjects', 'topics', 'lab', 'compare', 'scenarios', 'reports', 'audit', 'questions', 'difficulty', 'distributions', 'inference', 'responses', 'evidence'];
 test('catalogue uniquely covers every original research route plus real settings', () => {
   const activeIds = Array.from(routes.working).flatMap(entry => Array.from(entry.routes));
-  assert.equal(activeIds.length, 40);
+  assert.equal(activeIds.length, 41);
   assert.equal(new Set(activeIds).size, activeIds.length);
   assert.ok([...originalRouteIds,'settings','recruitment','technical-exams','recruiters','recruitment-detail','recruitment-preferences','recruitment-saved','recruitment-notifications'].every(id=>activeIds.includes(id)));
   for (const id of activeIds) {
@@ -138,7 +138,8 @@ test('catalogue uniquely covers every original research route plus real settings
 
 test('migrated module routes share one catalogue while owner navigation stays protected',()=>{
  assert.equal(routes.future.length,0);
- for(const id of ['rank','admissions','institutes','psu','dashboard','profile','planner','mocks','reminders','forum'])assert.equal(routes.resolve(id).status,'available');
+ for(const id of ['rank','admissions','institutes','psu','dashboard','profile','planner','study-plan','mocks','reminders','forum'])assert.equal(routes.resolve(id).status,'available');
+ assert.equal(routes.find('planner').access,'public');assert.equal(routes.find('study-plan').access,'authenticated');
  const visible=owner=>Array.from(routes.visibleGroups(owner)).flatMap(g=>Array.from(g.items)).map(i=>i.id);
  assert.ok(!visible(false).includes('admin'));assert.ok(visible(true).includes('admin'));assert.ok(!visible('true').includes('admin'));
  assert.equal(routes.resolve('rank-predictor').id,'rank');assert.equal(routes.resolve('pyq-bank').id,'questions');assert.equal(routes.resolve('__proto__').status,'not-found');
