@@ -48,6 +48,34 @@ const studyGroup=subject=>CORE_EC_SUBJECTS.includes(subject)?'core':COMMON_SECTI
 const groupNames={core:'Core EC subjects',common:'Common sections',other:'Other subjects'};
 const validMark=question=>question.marks===1||question.marks===2;
 const sumValues=(rows,key)=>rows.reduce((total,row)=>total+row[key],0);
+function topicLabel(question){
+ if(typeof question.topic_family==='string'&&question.topic_family.trim())return {topic:question.topic_family.trim(),granularity:'topic_family',granularityLabel:'Topic family'};
+ if(typeof question.topic==='string'&&question.topic.trim())return {topic:question.topic.trim(),granularity:'reviewed_topic',granularityLabel:'Reviewed topic; family unavailable'};
+ return null;
+}
+function sourcePaperUrl(question){
+ try{const url=new URL(question.source?.url);if(!['https:','http:'].includes(url.protocol))return null;url.hash='';return url.href;}catch{return null;}
+}
+function subjectTopics(records,{marksAvailable,totalQuestions,totalMarks,recentYears,recentRecords,totalRecentPapers,recentUnit,paperKey}){
+ const groups=new Map(),missing=[];let familyQuestionCount=0,fallbackQuestionCount=0;
+ for(const question of records){
+  const label=topicLabel(question);
+  if(!label){missing.push(question);continue;}
+  if(label.granularity==='topic_family')familyQuestionCount++;else fallbackQuestionCount++;
+  // Never silently combine a fallback fine-grained label with a canonical family.
+  const key=JSON.stringify([label.granularity,label.topic]);
+  if(!groups.has(key))groups.set(key,{...label,records:[]});groups.get(key).records.push(question);
+ }
+ const knownMarks=rows=>rows.reduce((total,question)=>total+(validMark(question)?question.marks:0),0);
+ const subjectMarks=knownMarks(records),recentSubject=records.filter(question=>recentYears.includes(Number(question.year))),recentSubjectMarks=knownMarks(recentSubject),recentTotalMarks=knownMarks(recentRecords);
+ const share=(count,marks,totalCount,totalMarks)=>percent(marksAvailable?marks:count,marksAvailable?totalMarks:totalCount);
+ const topics=[...groups.values()].map(group=>{
+  const recent=group.records.filter(question=>recentYears.includes(Number(question.year))),marks=knownMarks(group.records),recentMarks=knownMarks(recent),recentPaperCount=new Set(recent.map(paperKey)).size;
+  return {topic:group.topic,granularity:group.granularity,granularityLabel:group.granularityLabel,questionCount:group.records.length,marks:marksAvailable?marks:null,knownMarks:marks,subjectShare:share(group.records.length,marks,records.length,subjectMarks),shareOfTotal:share(group.records.length,marks,totalQuestions,totalMarks),recentQuestionCount:recent.length,recentMarks:marksAvailable?recentMarks:null,recentKnownMarks:recentMarks,recentPaperCount,totalRecentPapers,recentUnit,recentFrequencyPercent:percent(recentPaperCount,totalRecentPapers),recentSubjectShare:recentSubject.length?share(recent.length,recentMarks,recentSubject.length,recentSubjectMarks):null,recentShareOfTotal:share(recent.length,recentMarks,recentRecords.length,recentTotalMarks)};
+ }).sort((a,b)=>(marksAvailable?b.marks-a.marks:b.questionCount-a.questionCount)||a.topic.localeCompare(b.topic,'en')||Number(a.granularity!=='topic_family')-Number(b.granularity!=='topic_family')).map((topic,index)=>({...topic,rank:index+1}));
+ const taggedQuestionCount=records.length-missing.length,knownMissingMarks=knownMarks(missing);
+ return {topics,topicsAvailable:topics.length>0,topicGranularity:familyQuestionCount&&fallbackQuestionCount?'mixed':familyQuestionCount?'topic_family':fallbackQuestionCount?'reviewed_topic':'unavailable',topicCoveragePercent:percent(taggedQuestionCount,records.length),missingTopicQuestionCount:missing.length,missingTopicMarks:marksAvailable?knownMissingMarks:null,topicCoverage:{familyQuestionCount,fallbackQuestionCount,taggedQuestionCount,missingQuestionCount:missing.length,taggedMarks:marksAvailable?subjectMarks-knownMissingMarks:null,missingMarks:marksAvailable?knownMissingMarks:null,knownTaggedMarks:subjectMarks-knownMissingMarks,knownMissingMarks}};
+}
 
 /**
  * Marks-first descriptive planner; no effort or forecast parameters are estimated.
@@ -80,6 +108,14 @@ export function buildMarksStudyPriorities(questions=[]){
   return {years:values,yearCount:values.length,questionCount,knownMarks,marks:marksAvailable?knownMarks:null,label:values.length?periodLabel(values):'Not enough years'};
  };
  const earlierPeriod=period(earlierYears),recentPeriod=period(recentYears);
+ // Topic frequency uses up to the latest three observed years even when there are
+ // too few years for a non-overlapping trend. A paper is year + source PDF URL.
+ // If any source identity is missing, use observed years globally, explicitly,
+ // rather than mixing inferred year identities with known PDFs and double-counting.
+ const topicRecentYears=years.slice(-3),sourceUrls=new Map(records.map(question=>[question,sourcePaperUrl(question)])),paperIdentityAvailable=records.length>0&&[...sourceUrls.values()].every(Boolean);
+ const recentUnit=paperIdentityAvailable?'papers':'observed_years',paperKey=question=>paperIdentityAvailable?Number(question.year)+'|'+sourceUrls.get(question):String(Number(question.year));
+ const recentRecords=records.filter(question=>topicRecentYears.includes(Number(question.year))),totalRecentPapers=new Set(recentRecords.map(paperKey)).size;
+ const topicRecentPeriod={years:topicRecentYears,label:periodLabel(topicRecentYears),totalRecentPapers,recentUnit,paperCountBasis:paperIdentityAvailable?'distinct_year_and_source_pdf':'distinct_observed_years',frequencyNote:paperIdentityAvailable?null:'Paper source identities are incomplete; recent frequency counts observed years instead of papers.'};
  const shareFor=(questionCount,marks,totalQuestionCount,totalMarks)=>percent(marksAvailable?marks:questionCount,marksAvailable?totalMarks:totalQuestionCount);
  const rows=[...subjects].map(([subject,observations])=>{
   const annual=years.map(year=>{
@@ -92,7 +128,8 @@ export function buildMarksStudyPriorities(questions=[]){
   const earlierShare=trendAvailable?shareFor(earlier.questionCount,earlier.knownMarks,earlierPeriod.questionCount,earlierPeriod.knownMarks):null;
   const recentShare=trendAvailable?shareFor(recent.questionCount,recent.knownMarks,recentPeriod.questionCount,recentPeriod.knownMarks):null;
   const groupKey=studyGroup(subject),marksShare=marksAvailable?percent(knownMarks,totalMarks):null,questionShare=percent(questionCount,records.length),share=marksAvailable?marksShare:questionShare;
-  return {subject,groupKey,group:groupNames[groupKey],rank:null,questionCount,marks:marksAvailable?knownMarks:null,knownMarks,marksShare,questionShare,share,barPercent:share,earlierQuestionCount:trendAvailable?earlier.questionCount:null,recentQuestionCount:trendAvailable?recent.questionCount:null,earlierMarks:marksAvailable&&trendAvailable?earlier.knownMarks:null,recentMarks:marksAvailable&&trendAvailable?recent.knownMarks:null,earlierShare,recentShare,trendPp:trendAvailable?recentShare-earlierShare:null,annual};
+  const topics=subjectTopics(records.filter(question=>question.subject.trim()===subject),{marksAvailable,totalQuestions:records.length,totalMarks,recentYears:topicRecentYears,recentRecords,totalRecentPapers,recentUnit,paperKey});
+  return {subject,groupKey,group:groupNames[groupKey],rank:null,questionCount,marks:marksAvailable?knownMarks:null,knownMarks,marksShare,questionShare,share,barPercent:share,earlierQuestionCount:trendAvailable?earlier.questionCount:null,recentQuestionCount:trendAvailable?recent.questionCount:null,earlierMarks:marksAvailable&&trendAvailable?earlier.knownMarks:null,recentMarks:marksAvailable&&trendAvailable?recent.knownMarks:null,earlierShare,recentShare,trendPp:trendAvailable?recentShare-earlierShare:null,annual,...topics};
  });
  const sortedGroup=groupKey=>rows.filter(row=>row.groupKey===groupKey).sort((a,b)=>b.share-a.share||a.subject.localeCompare(b.subject,'en')).map((row,index)=>({...row,rank:groupKey==='core'?index+1:null}));
  const coreRows=sortedGroup('core'),commonRows=sortedGroup('common'),otherRows=sortedGroup('other'),orderedRows=[...coreRows,...commonRows,...otherRows],topCoreSubjects=coreRows.slice(0,3);
@@ -100,5 +137,5 @@ export function buildMarksStudyPriorities(questions=[]){
  const rising=coreRows.filter(row=>row.trendPp!==null&&row.trendPp>1e-9).sort((a,b)=>b.trendPp-a.trendPp||a.subject.localeCompare(b.subject,'en'));
  const biggestRisingSubjects=rising.length?rising.filter(row=>Math.abs(row.trendPp-rising[0].trendPp)<1e-9).sort((a,b)=>a.subject.localeCompare(b.subject,'en')):[];
  const fallbackNote=marksAvailable?null:records.length?'Marks data unavailable for '+invalidMarksQuestions+' of '+records.length+' questions. Priorities and trends use question counts for the entire collection; partial known marks are not used to rank subjects.':'No usable question records are available.';
- return {inputQuestions:questions.length,totalQuestions:records.length,excludedQuestions:questions.length-records.length,totalMarks,knownMarks,validMarksQuestions,invalidMarksQuestions,marksCoveragePercent:percent(validMarksQuestions,records.length),marksAvailable,basis,fallbackNote,years,yearCount:years.length,subjectCount:orderedRows.length,earlierPeriod,recentPeriod,trendAvailable,trendUnavailableReason:trendAvailable?null:'At least six distinct years are needed for two separate three-year comparisons.',rows:orderedRows,coreRows,commonRows,otherRows,topSubject:coreRows[0]??null,topCoreSubjects,topThreeCoreQuestionCount,topThreeCoreMarks:marksAvailable?topThreeCoreKnownMarks:null,topThreeCoreShare:shareFor(topThreeCoreQuestionCount,topThreeCoreKnownMarks,records.length,knownMarks),biggestRisingSubject:biggestRisingSubjects[0]??null,biggestRisingSubjects,rankingBasis:marksAvailable?'historical_marks_share':'historical_question_count',trendBasis:marksAvailable?'latest_three_years_minus_earliest_three_years_marks_share':'latest_three_years_minus_earliest_three_years_question_share'};
+ return {inputQuestions:questions.length,totalQuestions:records.length,excludedQuestions:questions.length-records.length,totalMarks,knownMarks,validMarksQuestions,invalidMarksQuestions,marksCoveragePercent:percent(validMarksQuestions,records.length),marksAvailable,basis,fallbackNote,years,yearCount:years.length,subjectCount:orderedRows.length,earlierPeriod,recentPeriod,topicRecentPeriod,trendAvailable,trendUnavailableReason:trendAvailable?null:'At least six distinct years are needed for two separate three-year comparisons.',rows:orderedRows,coreRows,commonRows,otherRows,topSubject:coreRows[0]??null,topCoreSubjects,topThreeCoreQuestionCount,topThreeCoreMarks:marksAvailable?topThreeCoreKnownMarks:null,topThreeCoreShare:shareFor(topThreeCoreQuestionCount,topThreeCoreKnownMarks,records.length,knownMarks),biggestRisingSubject:biggestRisingSubjects[0]??null,biggestRisingSubjects,rankingBasis:marksAvailable?'historical_marks_share':'historical_question_count',trendBasis:marksAvailable?'latest_three_years_minus_earliest_three_years_marks_share':'latest_three_years_minus_earliest_three_years_question_share'};
 }
