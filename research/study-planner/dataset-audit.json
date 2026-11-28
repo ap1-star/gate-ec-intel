@@ -1,5 +1,5 @@
 {
-  "auditVersion": 1,
+  "auditVersion": 2,
   "source": {
     "path": "dist/research-data.js",
     "sha256": "8384bb23168535decf71ca5d7778c9b2efc8f61a84a517e1480659cbf258dcc4",
@@ -26,6 +26,41 @@
     "topicFamilies": 59
   },
   "schema": [
+    {
+      "field": "id",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 520
+    },
+    {
+      "field": "stem",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 456
+    },
+    {
+      "field": "question_text",
+      "present": 0,
+      "missing": 520,
+      "valid": 0,
+      "distinct": 0
+    },
+    {
+      "field": "questionText",
+      "present": 0,
+      "missing": 520,
+      "valid": 0,
+      "distinct": 0
+    },
+    {
+      "field": "options",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 1
+    },
     {
       "field": "marks",
       "present": 520,
@@ -792,6 +827,8 @@
     }
   ],
   "limitations": [
+    "A populated stem is not proof of question-text availability. Public source-link notices are classified separately; non-placeholder text is only a candidate and still needs transcription/source review. Microtopics and review rationales must not be substituted for the actual question wording.",
+    "An ID-based metadata inspector and a full-question-text view are different capabilities. Require a nonblank unique ID for a direct-record action; additionally require actual non-placeholder wording before labelling a view as full question text. Follow the recorded degradation policy when either is missing.",
     "Paper/set is not an explicit per-question field. The dataset has one official source URL per recorded year; section and question number are recorded. Do not infer or invent additional sets from filenames.",
     "Marks and topic labels are present on every current question; presence is separate from independent verification. Marks-specific official-comparison metadata is absent on some reviewed records, as counted above.",
     "Subject/topic labels were reviewed using AI semantic and official-source comparison. This audit computes stored values; it does not independently solve questions, re-open official PDFs or certify full transcriptions.",
@@ -801,5 +838,87 @@
     "If any record has missing/invalid marks in a future corpus, do not impute one or two marks or mix partial marks with complete counts: make the affected comparison unavailable or fall back consistently to question counts with a visible marks-data-unavailable label.",
     "If topic data is missing, show Topic data not available yet (or an explicitly untagged bucket for partial coverage) rather than invent a topic. If fewer than six distinct years exist, the non-overlapping three-year trend is unavailable.",
     "Share denominators include the common sections. Common sections remain visible separately from core-subject priority. Historical shares are not forecasts of future papers."
-  ]
+  ],
+  "questionIdentity": {
+    "nonemptyIdRecords": 520,
+    "missingOrNontextIdRecords": 0,
+    "uniqueIdValues": 520,
+    "duplicateIds": [],
+    "uniquelyAddressableRecords": 520,
+    "uniquelyAddressableWithQuestionTextCandidates": 0
+  },
+  "questionText": {
+    "canonicalStoredField": "stem",
+    "fieldCoverage": [
+      {
+        "field": "stem",
+        "present": 520,
+        "distinctNonemptyValues": 456,
+        "sourceLinkPlaceholders": 520,
+        "nonPlaceholderCandidates": 0
+      },
+      {
+        "field": "question",
+        "present": 0,
+        "distinctNonemptyValues": 0,
+        "sourceLinkPlaceholders": 0,
+        "nonPlaceholderCandidates": 0
+      },
+      {
+        "field": "text",
+        "present": 0,
+        "distinctNonemptyValues": 0,
+        "sourceLinkPlaceholders": 0,
+        "nonPlaceholderCandidates": 0
+      },
+      {
+        "field": "question_text",
+        "present": 0,
+        "distinctNonemptyValues": 0,
+        "sourceLinkPlaceholders": 0,
+        "nonPlaceholderCandidates": 0
+      },
+      {
+        "field": "questionText",
+        "present": 0,
+        "distinctNonemptyValues": 0,
+        "sourceLinkPlaceholders": 0,
+        "nonPlaceholderCandidates": 0
+      },
+      {
+        "field": "full_text",
+        "present": 0,
+        "distinctNonemptyValues": 0,
+        "sourceLinkPlaceholders": 0,
+        "nonPlaceholderCandidates": 0
+      },
+      {
+        "field": "fullText",
+        "present": 0,
+        "distinctNonemptyValues": 0,
+        "sourceLinkPlaceholders": 0,
+        "nonPlaceholderCandidates": 0
+      }
+    ],
+    "sourceLinkPlaceholderRecords": 520,
+    "nonPlaceholderQuestionTextCandidates": 0,
+    "recordsWithoutQuestionWording": 520,
+    "recordsWithEmptyOptions": 520,
+    "transcriptionCertifiedRecords": 0,
+    "publicTextPolicies": {
+      "Official-source links. Redistribution permission for source-page images and full question wording was not documented.": 520
+    }
+  },
+  "linkAvailability": {
+    "metadataInspectorRecords": 520,
+    "metadataInspectorWithQuestionTextCandidates": 0,
+    "safeOfficialSourceRecords": 520,
+    "safeOfficialSourceWithPageRecords": 520,
+    "degradation": {
+      "textUnavailable": "Keep an identifiable metadata/source view clearly labelled as such. Show the actual question ID, year, marks and tags plus a valid official-paper link; do not present a source-link notice, topic name or review rationale as question wording.",
+      "idMissingOrDuplicated": "Do not create an inspector ID or route from the row index, repeated notice text or guessed paper/set. Disable the ambiguous direct-record action; retain available cohort filters and a valid official-paper link.",
+      "sourceUnavailable": "If no safe official source URL is recorded, show Source link unavailable and retain available metadata; do not fabricate an outbound link.",
+      "bothIdAndTextUnavailable": "Do not advertise a complete question view. Retain aggregate/cohort evidence and any independently valid official-paper link."
+    }
+  }
 }

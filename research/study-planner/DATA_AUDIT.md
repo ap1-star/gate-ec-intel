@@ -9,6 +9,11 @@ The current corpus has **520 questions**, **800 marks**, **8 annual papers** (20
 
 | Field | Present | Missing | Valid | Distinct values |
 | --- | ---: | ---: | ---: | ---: |
+| id | 520 | 0 | 520 | 520 |
+| stem | 520 | 0 | 520 | 456 |
+| question_text | 0 | 520 | 0 | 0 |
+| questionText | 0 | 520 | 0 | 0 |
+| options | 520 | 0 | 520 | 1 |
 | marks | 520 | 0 | 520 | 2 |
 | subject | 520 | 0 | 520 | 10 |
 | topic | 520 | 0 | 520 | 224 |
@@ -25,6 +30,37 @@ The current corpus has **520 questions**, **800 marks**, **8 annual papers** (20
 | paper_set | 0 | 520 | 0 | 0 |
 
 Marks distribution: 1-mark: 240; 2-mark: 280. Question types: MCQ: 315; MSQ: 50; NAT: 155.
+
+## Question identity and actual text
+
+Question IDs: 520/520 nonblank strings, 520 distinct values, 0 duplicated ID values. 520 records can be addressed uniquely by ID.
+
+The public question-text field is `stem`: it is populated on 520 records, but 520 records contain source-link notices instead of question wording. **Non-placeholder question-text candidates: 0/520.**
+
+| Candidate text field | Nonblank strings | Source-link notices | Other text candidates |
+| --- | ---: | ---: | ---: |
+| stem | 520 | 520 | 0 |
+| question | 0 | 0 | 0 |
+| text | 0 | 0 | 0 |
+| question_text | 0 | 0 | 0 |
+| questionText | 0 | 0 | 0 |
+| full_text | 0 | 0 | 0 |
+| fullText | 0 | 0 | 0 |
+
+Empty option objects: 520/520. Certified complete transcriptions: 0/520. The stored public text policy is retained in the JSON report; this audit does not add or redistribute question wording.
+
+**Identifiable metadata/source views:** 520. **Unique-ID records with actual text candidates:** 0. Do not report these as the same kind of inspectable question.
+
+Valid HTTP(S) official source links: 520/520; valid links with a recorded positive PDF page: 520/520. A stored preview filename is not proof that its image is publicly available or licensed for redistribution.
+
+### Link degradation
+
+- **textUnavailable:** Keep an identifiable metadata/source view clearly labelled as such. Show the actual question ID, year, marks and tags plus a valid official-paper link; do not present a source-link notice, topic name or review rationale as question wording.
+- **idMissingOrDuplicated:** Do not create an inspector ID or route from the row index, repeated notice text or guessed paper/set. Disable the ambiguous direct-record action; retain available cohort filters and a valid official-paper link.
+- **sourceUnavailable:** If no safe official source URL is recorded, show Source link unavailable and retain available metadata; do not fabricate an outbound link.
+- **bothIdAndTextUnavailable:** Do not advertise a complete question view. Retain aggregate/cohort evidence and any independently valid official-paper link.
+
+Text classification identifies the known public source-notice template. Any other nonblank body is only a text candidate, not a certification that equations, figures, options or full wording are complete.
 
 ## Marks per subject per year
 
@@ -69,6 +105,8 @@ Records without that marks-specific metadata: 2022: 65; 2023: 65. Absence of a f
 
 Stored quality states: no_open_flagged_issue: 300; requires_review: 220. Candidate-response records with positive sample size: 0.
 
+- A populated stem is not proof of question-text availability. Public source-link notices are classified separately; non-placeholder text is only a candidate and still needs transcription/source review. Microtopics and review rationales must not be substituted for the actual question wording.
+- An ID-based metadata inspector and a full-question-text view are different capabilities. Require a nonblank unique ID for a direct-record action; additionally require actual non-placeholder wording before labelling a view as full question text. Follow the recorded degradation policy when either is missing.
 - Paper/set is not an explicit per-question field. The dataset has one official source URL per recorded year; section and question number are recorded. Do not infer or invent additional sets from filenames.
 - Marks and topic labels are present on every current question; presence is separate from independent verification. Marks-specific official-comparison metadata is absent on some reviewed records, as counted above.
 - Subject/topic labels were reviewed using AI semantic and official-source comparison. This audit computes stored values; it does not independently solve questions, re-open official PDFs or certify full transcriptions.
