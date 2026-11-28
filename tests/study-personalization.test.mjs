@@ -7,13 +7,13 @@ import {applyStudyPreferences,normalizeStudyPreferences} from '../src/domains/st
 const context={window:{}};vm.createContext(context);vm.runInContext(readFileSync(new URL('../dist/research-data.js',import.meta.url),'utf8'),context);
 const base=buildMarksStudyPriorities(context.window.RESEARCH.questions),near=(a,b)=>assert(Math.abs(a-b)<1e-10);
 
-test('default and common-only preferences retain strict marks ranking; weeks are context only',()=>{
+test('default and common-only preferences retain strict marks ranking; legacy weeks are ignored',()=>{
  for(const input of [{},{weeksAvailable:12},{strengths:{'General Aptitude':'Weak','Engineering Mathematics':'Strong'}}]){
   const model=applyStudyPreferences(base,input);assert.equal(model.personalized,false);assert.deepEqual(model.coreRows.map(r=>r.subject),base.coreRows.map(r=>r.subject));
   for(const row of model.coreRows){near(row.priorityScore,row.share);assert.equal(row.trendFactor,1);}
   assert(model.commonRows.every(r=>r.rank===null&&r.suggestedOrder===null&&r.priorityScore===null));
  }
- assert.equal(applyStudyPreferences(base,{weeksAvailable:12}).preferences.weeksAvailable,12);
+ assert(!Object.hasOwn(applyStudyPreferences(base,{weeksAvailable:12}).preferences,'weeksAvailable'));
 });
 
 test('core strengths apply the documented factors and reorder without changing any historical statistic',()=>{
@@ -25,11 +25,11 @@ test('core strengths apply the documented factors and reorder without changing a
 });
 
 test('preferences validate untrusted storage, ignore unknown subjects and do not invent a calendar',()=>{
- for(const bad of [null,[],true,'broken'])assert.deepEqual(normalizeStudyPreferences(bad,['A']),{strengths:{A:'Average'},weeksAvailable:null});
+ for(const bad of [null,[],true,'broken'])assert.deepEqual(normalizeStudyPreferences(bad,['A']),{strengths:{A:'Average'}});
  assert.equal(normalizeStudyPreferences({strengths:{A:{toString:null}}},['A']).strengths.A,'Average');
  const model=applyStudyPreferences(base,{strengths:{'Digital Circuits':'Impossible',Unknown:'Weak'},weeksAvailable:-1});
- assert.equal(model.personalized,false);assert(!Object.hasOwn(model.preferences.strengths,'Unknown'));assert.equal(model.preferences.weeksAvailable,null);
- for(const weeksAvailable of [0,1.5,Infinity,'12',Number.MAX_SAFE_INTEGER+1])assert.equal(normalizeStudyPreferences({weeksAvailable},[]).weeksAvailable,null);
+ assert.equal(model.personalized,false);assert(!Object.hasOwn(model.preferences.strengths,'Unknown'));assert(!Object.hasOwn(model.preferences,'weeksAvailable'));
+
 });
 
 test('unknown trends are neutral, extreme trends are bounded, and missing marks retain count fallback',()=>{

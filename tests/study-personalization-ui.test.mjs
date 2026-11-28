@@ -14,12 +14,11 @@ function fixture({raw=null,blocked=false}={}){
  return {feature,memory,focused,nodes,document,bridge,values,run:fn=>globals(values,fn),renders:()=>renders,questionReads:()=>questionReads};
 }
 function changeStrength(subject,value){const target={dataset:{studyStrength:subject},value,closest:selector=>selector==='[data-study-strength]'?target:null};return {target};}
-function changeWeeks(value){const target={value,error:'',reported:false,closest:selector=>selector==='[data-study-weeks]'?target:null,setCustomValidity(message){this.error=message;},reportValidity(){this.reported=true;}};return {target};}
 function resetEvent(){const target={closest:selector=>selector==='[data-study-reset]'?target:null};return {target};}
 
 test('public controls are lazy, include every subject, and preserve the initial marks-based answer',()=>{
  const app=fixture();assert.equal(app.questionReads(),0,'registration does not require a complete question bridge');
- app.run(()=>{app.feature.beforeRender('planner');const html=app.feature.renderers.planner();assert.equal(app.questionReads(),1);assert.equal((html.match(/data-study-strength=/g)||[]).length,10);assert(html.indexOf('id="studyInsight"')<html.indexOf('id="studyAdjustTitle"'));assert.match(html,/Default order: recorded marks share\./);assert.match(html,/aria-live="polite"/);assert.match(html,/id="studyWeeksAvailable"[^>]*min="1" step="1"/);assert.match(html,/data-study-reset/);assert.equal(app.feature.getModel().personalized,false);assert.equal(app.feature.getModel().coreRows[0].subject,'Communications');assert.equal(app.memory.has(STUDY_PREFERENCES_KEY),false,'browsing does not create a preference record');});
+ app.run(()=>{app.feature.beforeRender('planner');const html=app.feature.renderers.planner();assert.equal(app.questionReads(),1);assert.equal((html.match(/data-study-strength=/g)||[]).length,10);assert(html.indexOf('id="studyInsight"')<html.indexOf('id="studyAdjustTitle"'));assert.match(html,/Default order: recorded marks share\./);assert.match(html,/aria-live="polite"/);assert(!/studyWeeksAvailable|dated schedule/.test(html));assert.match(html,/data-study-reset/);assert.equal(app.feature.getModel().personalized,false);assert.equal(app.feature.getModel().coreRows[0].subject,'Communications');assert.equal(app.memory.has(STUDY_PREFERENCES_KEY),false,'browsing does not create a preference record');});
 });
 
 test('core choices reorder and persist without changing the recorded marks, then Reset restores defaults',()=>{
@@ -33,17 +32,19 @@ test('core choices reorder and persist without changing the recorded marks, then
  });
 });
 
-test('common-section choices and weeks persist as context without activating core weights or rerendering on weeks blur',()=>{
- const app=fixture();app.run(()=>{
+test('common ratings stay outside core ranking and previously stored weeks are ignored',()=>{
+ const app=fixture({raw:JSON.stringify({strengths:{Communications:'Average'},weeksAvailable:10})});app.run(()=>{
   app.feature.beforeRender('planner');const baseline=app.feature.getModel().coreRows.map(row=>row.subject);
-  app.feature.handleChange(changeStrength('General Aptitude','Weak'));assert.equal(app.feature.getModel().personalized,false);assert.equal(app.feature.getModel().commonRows.find(row=>row.subject==='General Aptitude').userStrength,'Weak');assert(app.feature.getModel().commonRows.every(row=>row.rank===null&&row.priorityScore===null));
-  const priorRenders=app.renders();app.feature.handleChange(changeWeeks('10'));assert.equal(app.renders(),priorRenders,'a blur-triggered change preserves a pending download/reset click target');assert.equal(app.feature.getModel().preferences.weeksAvailable,10);assert.equal(app.feature.getModel().personalized,false);assert.deepEqual(app.feature.getModel().coreRows.map(row=>row.subject),baseline);assert.match(app.document.getElementById('studyOrderStatus').textContent,/10 weeks saved as planning context/);
-  const saved=JSON.parse(app.memory.get(STUDY_PREFERENCES_KEY));assert.equal(saved.weeksAvailable,10);assert.equal(saved.strengths['General Aptitude'],'Weak');app.feature.handleChange(changeWeeks(''));assert.equal(app.feature.getModel().preferences.weeksAvailable,null);assert(!app.document.getElementById('studyOrderStatus').textContent.includes('weeks saved'));
-  assert.equal(app.questionReads(),1,'preference changes reuse the canonical baseline');
+  assert(!Object.hasOwn(app.feature.getModel().preferences,'weeksAvailable'));
+  app.feature.handleChange(changeStrength('General Aptitude','Weak'));assert.equal(app.feature.getModel().personalized,false);
+  assert.equal(app.feature.getModel().commonRows.find(row=>row.subject==='General Aptitude').userStrength,'Weak');
+  assert.deepEqual(app.feature.getModel().coreRows.map(row=>row.subject),baseline);
+  assert.deepEqual(Object.keys(JSON.parse(app.memory.get(STUDY_PREFERENCES_KEY))),['strengths']);
+  assert.equal(app.questionReads(),1);
  });
 });
 
 test('invalid inputs and corrupted or blocked storage cannot fabricate strengths or prevent this-visit planning',()=>{
- const corrupted=fixture({raw:'{broken'});corrupted.run(()=>{corrupted.feature.beforeRender('planner');assert.equal(corrupted.feature.getModel().personalized,false);assert.match(corrupted.feature.renderers.planner(),/Saved choices could not be read/);assert.equal(corrupted.feature.handleChange(changeStrength('Communications','Invented')),false);const invalid=changeWeeks('1.5');assert.equal(corrupted.feature.handleChange(invalid),true);assert(invalid.target.reported);assert.match(invalid.target.error,/whole number/);assert.equal(corrupted.feature.getModel().preferences.weeksAvailable,null);assert.equal(corrupted.renders(),0);});
+ const corrupted=fixture({raw:'{broken'});corrupted.run(()=>{corrupted.feature.beforeRender('planner');assert.equal(corrupted.feature.getModel().personalized,false);assert.match(corrupted.feature.renderers.planner(),/Saved choices could not be read/);assert.equal(corrupted.feature.handleChange(changeStrength('Communications','Invented')),false);assert.equal(corrupted.renders(),0);});
  const blocked=fixture({blocked:true});blocked.run(()=>{assert.doesNotThrow(()=>blocked.feature.beforeRender('planner'));assert.match(blocked.feature.renderers.planner(),/Browser storage is unavailable/);assert.doesNotThrow(()=>blocked.feature.handleChange(changeStrength('Networks','Weak')));assert.equal(blocked.feature.getModel().personalized,true);assert.equal(blocked.feature.getModel().preferences.strengths.Networks,'Weak');assert.doesNotThrow(()=>blocked.feature.handleClick(resetEvent()));assert.equal(blocked.feature.getModel().personalized,false);});
 });

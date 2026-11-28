@@ -6,16 +6,15 @@ export function normalizeStudyPreferences(input,subjects=[]){
  const value=input&&typeof input==='object'&&!Array.isArray(input)?input:{};
  const supplied=value.strengths&&typeof value.strengths==='object'&&!Array.isArray(value.strengths)?value.strengths:{};
  const strengths=Object.fromEntries(subjects.map(subject=>{const selected=supplied[subject];return [subject,typeof selected==='string'&&Object.hasOwn(STUDY_STRENGTH_FACTORS,selected)?selected:'Average'];}));
- const weeks=typeof value.weeksAvailable==='number'?value.weeksAvailable:null;
- return {strengths,weeksAvailable:Number.isSafeInteger(weeks)&&weeks>0?weeks:null};
+ return {strengths};
 }
 
 /**
  * Default order is strictly historical marks share (whole-corpus counts on fallback).
- * A non-Average CORE strength activates personalization. Common-section choices and
- * weeks alone never reorder core subjects. Active priority = share * trend * weakness.
+ * A non-Average CORE strength activates personalization. Common-section choices
+ * keep the core order unchanged. Active priority = share * trend * weakness.
  * trend = clamp(1 + trend percentage-point change / 100, 0.8, 1.2); unknown trend = 1.
- * Weak/Average/Strong = 1.3/1/0.7. Weeks are saved context only: no effort is inferred.
+ * Weak/Average/Strong = 1.3/1/0.7.
  * Shares, allocations, topic data and trend observations are never modified.
  */
 export function applyStudyPreferences(model,input={}){
