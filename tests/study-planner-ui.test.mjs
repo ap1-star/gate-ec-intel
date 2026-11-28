@@ -15,14 +15,14 @@ function tabEvent(mode,key){const node={dataset:{studyMode:mode}},target={closes
 test('anonymous visitors receive the dataset-derived priority answer and one CSV action without using filters',()=>{
  const host=createResearchHost();host.element('#subject').value='Networks';host.element('#from').value='2024';host.element('#to').value='2024';
  const html=host.render('planner'),model=buildMarksStudyPriorities(host.run('R.questions'));
- assert.match(html,/Your first 3 core subjects carry 31% of marks\./);assert.match(html,/Communications, Analog Circuits and Digital Circuits/);assert.match(html,/248 of 800 recorded marks/);
+ assert.match(html,/The top 3 core subjects carry 31% of marks\./);assert.match(html,/Communications, Analog Circuits and Digital Circuits/);assert.match(html,/248 of 800 recorded marks/);
  assert.match(html,/Analog Circuits and Signals and Systems show the biggest rise: \+2 percentage points each\./);assert.match(html,/Future papers can differ\./);assert(!html.includes('Start with General Aptitude'));
  assert.equal((html.match(/<li data-study-subject=/g)||[]).length,8);assert.equal((html.match(/<li data-study-common=/g)||[]).length,2);assert.equal((html.match(/class="button study-download"/g)||[]).length,1);
  assert.match(html,/href="study-priorities\.csv" download/);assert(!/\b(?:IRT|RCAI|ambiguous tags|data dictionary)\b/i.test(html));
  assert(!/Sign in|Account services are not connected/i.test(html));assert.equal(host.element('.scope-bar').hidden,true);
  assert.equal(host.element('#subject').value,'Networks','opening the public priorities does not erase saved Lab filters');
  for(const row of model.coreRows){const item=html.match(new RegExp('<li data-study-subject="'+row.subject+'">([\\s\\S]*?)<\\/li>'))?.[1];assert(item,row.subject);assert(item.includes(row.marks+' marks'));assert(item.includes(studyPercent(row.share)));assert(item.includes('width:'+row.share+'%'));for(const annual of row.annual)assert(item.includes('<dt>'+annual.year+'</dt><dd>'+annual.marks+'</dd>'));assert(item.includes(row.trendPp>0?'↑ +':row.trendPp<0?'↓ ':'→ '));}
- assert.match(html,/Fixed sections: prepare alongside, not as a first priority/);assert.match(html,/General Aptitude<\/h3><p>120 marks/);assert.match(html,/Engineering Mathematics<\/h3><p>102 marks/);
+ assert.match(html,/Fixed sections: prepare alongside the core subjects/);assert.match(html,/General Aptitude<\/h3><p>120 marks/);assert.match(html,/Engineering Mathematics<\/h3><p>102 marks/);
  assert.equal(host.window.TerminalRoutes.find('planner').access,'public');assert.equal(host.window.TerminalRoutes.find('study-plan').access,'authenticated');
  assert(host.render('study-plan').includes('Account services are not connected'),'the original private dated schedule remains available');
 });

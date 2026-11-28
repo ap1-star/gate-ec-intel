@@ -1,6 +1,7 @@
 /** Shared plain-language copy for the interactive and no-JavaScript study views. */
 export const studyNumber=value=>Number(value).toLocaleString('en',{maximumFractionDigits:1});
 export const studyPercent=value=>studyNumber(value)+'%';
+export const STUDY_COMMON_NOTE='Fixed sections: prepare alongside the core subjects.';
 const names=values=>values.length<2?values.join(''):values.length===2?values.join(' and '):values.slice(0,-1).join(', ')+' and '+values.at(-1);
 
 export function studyHeroSummary(model){
@@ -9,7 +10,7 @@ export function studyHeroSummary(model){
  // Sum the displayed first three rows, so later personalization cannot leave a stale hero.
  const share=picks.reduce((total,row)=>total+row.share,0),amount=picks.reduce((total,row)=>total+(marksBased?row.marks:row.questionCount),0),total=marksBased?model.totalMarks:model.totalQuestions;
  const rising=model.biggestRisingSubjects??[],rise=rising[0]?.trendPp;
- return {title:'Your first '+picks.length+' core subjects carry '+studyPercent(share)+' of '+unit+'.',subjects:names(picks.map(row=>row.subject)),allocation:studyNumber(amount)+' of '+studyNumber(total)+' recorded '+unit+' across '+model.years[0]+'–'+model.years.at(-1)+'.',rising:rising.length?names(rising.map(row=>row.subject))+(rising.length===1?' shows':' show')+' the biggest rise: +'+studyNumber(rise)+' percentage points'+(rising.length>1?' each':'')+'.':'',caveat:'Future papers can differ.'};
+ return {title:(model.personalized?'Your first ':'The top ')+picks.length+' core subjects carry '+studyPercent(share)+' of '+unit+'.',subjects:names(picks.map(row=>row.subject)),allocation:studyNumber(amount)+' of '+studyNumber(total)+' recorded '+unit+' across '+model.years[0]+'–'+model.years.at(-1)+'.',rising:rising.length?names(rising.map(row=>row.subject))+(rising.length===1?' shows':' show')+' the biggest rise: +'+studyNumber(rise)+' percentage points'+(rising.length>1?' each':'')+'.':'',caveat:'Future papers can differ.'};
 }
 
 export function studyTrendText(row){
