@@ -14,3 +14,19 @@
 @media(max-width:600px){.study-planning-controls{align-items:stretch;flex-direction:column}.study-planning-controls input{max-width:none;width:100%}.study-planning-controls label{width:100%}.study-planning-controls .button{width:100%}}
 
 .study-methodology{font-size:1rem;line-height:1.7;scroll-margin-top:100px}.study-methodology .panel-content{padding:1.5rem}.study-methodology h3{font-size:1.05rem;margin:1.5rem 0 .5rem}.study-methodology p{font-size:1rem;line-height:1.7}.study-factor-list{display:flex;flex-wrap:wrap;gap:2rem}.study-factor-list dt{color:var(--secondary)}.study-factor-list dd{margin:.25rem 0;font:500 1rem var(--mono)}.study-static-methodology>summary{padding:1rem 0;min-height:44px;cursor:pointer;font-size:1rem}.study-how-link{display:inline-flex;align-items:center;min-height:44px}
+
+/* Comfortable targets in both study modes; existing data and chart geometry stay intact. */
+body:is([data-route="planner"],[data-route="lab"]) :is(button,select,input,summary){min-height:44px}
+body:is([data-route="planner"],[data-route="lab"]) .icon-button{width:44px;height:44px;min-width:44px}
+body:is([data-route="planner"],[data-route="lab"]) :is(.workspace-tabs a,.study-evidence-link,.study-method-link,.study-limits>a,footer a,#appSidebar a){min-height:44px;display:inline-flex;align-items:center}
+body:is([data-route="planner"],[data-route="lab"]) .study-term button{min-height:44px}
+body:is([data-route="planner"],[data-route="lab"]) .study-lab-help [data-study-dismiss-help]{min-height:44px;display:inline-flex;align-items:center}
+#startupSlow{font-size:.9rem;line-height:1.6;color:var(--secondary)}
+@media(max-width:600px){body:is([data-route="planner"],[data-route="lab"]) header{padding-left:8px;padding-right:8px;gap:4px}body:is([data-route="planner"],[data-route="lab"]) header .toolbar-actions{gap:0}body:is([data-route="planner"],[data-route="lab"]) .breadcrumbs{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+/* Override compact legacy header/reset rules without changing other workspaces. */
+body:is([data-route="planner"],[data-route="lab"],[data-route="evidence"]) :is(button,select,input,summary){min-height:44px!important;min-width:44px!important}
+body:is([data-route="planner"],[data-route="lab"],[data-route="evidence"]) .workspace-account{min-height:44px!important;min-width:44px!important}
+.study-methodology a{display:inline-flex;align-items:center;min-height:44px}
+
+#mainContent{scroll-margin-top:80px}

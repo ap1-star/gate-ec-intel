@@ -299,6 +299,7 @@ render = function() {
   ui.state.requested=resolved;
   document.body.className='ui-ready research-app'+(ui.state.collapsed?' sidebar-collapsed':'')+(contextVisible?' context-open':'');
   document.body.dataset.route=view;
+  document.title=ui.names[view]+' · GATE EC';
   ui.AppShell();
   const modeHost=document.getElementById('audienceModes'),showModes=routeCatalog.sectionFor(view)?.id==='research'||view==='evidence';
   if(modeHost){modeHost.hidden=!showModes;modeHost.innerHTML=studyView?.modeHtml(view)||'';}

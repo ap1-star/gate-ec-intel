@@ -32,3 +32,7 @@ Edit `src/ui`, `src/app`, `src/features` and `src/domains`, then rebuild. The an
 Deploy from the repository-root source. Distribution ZIPs and eight regenerated interface bundles are deliberately excluded from Git. `npm run build` recreates those bundles. Keep the remaining `dist/` research assets, `research/` evidence inputs and the referenced `vendor/` baselines; the build and preservation checks use them.
 
 The older integration and Sites handoff documents are retained as project history. Follow **HOSTING_GUIDE.md** and the portable runtime configuration for this export.
+
+## Marks-based Study Planner
+
+The public Planner now separates core EC subjects from common sections, ranks by recorded marks, shows annual and topic evidence, and supports local strength preferences and matching CSV exports. See [MARKS_PLANNER_UPDATE.md](MARKS_PLANNER_UPDATE.md) for formulas, data coverage, checks and the eight-task change history.
