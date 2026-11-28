@@ -7,6 +7,7 @@ import {applyStudyPreferences} from '../src/domains/study-personalization.mjs';
 import {marksStudyPrioritiesCsv} from '../src/domains/study-export.mjs';
 import {studyHeroSummary,studyTrendText,studyNumber,studyPercent} from '../src/domains/study-presentation.mjs';
 import {studyTopicsHtml} from '../src/features/study-planner-topics.mjs';
+import {studyMethodologyHtml} from '../src/features/study-methodology.mjs';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const number=studyNumber;
@@ -28,5 +29,5 @@ export async function buildStudySnapshot(root){
  await mkdir(resolve(root,'dist'),{recursive:true});
  await writeFile(resolve(root,'dist/study-priorities.csv'),marksStudyPrioritiesCsv(model),'utf8');
  await writeFile(resolve(root,'dist/study-priorities.json'),JSON.stringify(model),'utf8');
- return template.replaceAll('<!--STUDY_SNAPSHOT-->',studySnapshotHtml(model));
+ return template.replaceAll('<!--STUDY_SNAPSHOT-->',studySnapshotHtml(model)+studyMethodologyHtml(model,{snapshot:true}));
 }

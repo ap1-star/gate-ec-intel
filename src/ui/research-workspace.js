@@ -308,7 +308,7 @@ render = function() {
   document.querySelector('.page-top>div:first-child').innerHTML=C.PageHeader({title:ui.names[view],description:ui.descriptions[view],eyebrow:view==='monitor'?'GATE EC / Historical intelligence':ui.activeGroup().label});
   document.querySelector('.page-actions').hidden=true;
   document.querySelector('.scope-bar').hidden=view.startsWith('recruitment')||['opportunities','placements','companies','gate-reports','psu-evidence','bits-offers','career-sources','technical-exams','recruiters','inference','responses','evidence','settings','unavailable','rank','admissions','institutes','psu','dashboard','profile','planner','study-plan','mocks','reminders','forum','admin'].includes(view);
-  $('#content').innerHTML=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?studyView?.helpHtml(view)||'':'')+ui.secondaryNavigation()+routeFunctions[view]();
+  $('#content').innerHTML=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?studyView?.helpHtml(view)||'':'')+(view==='evidence'?studyView?.methodologyHtml()||'':'')+ui.secondaryNavigation()+routeFunctions[view]();
   updateContext();
   hydratePanels();
   window.TerminalVisualization.apply(document.querySelector('#content'),theme);
