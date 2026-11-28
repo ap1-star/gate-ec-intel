@@ -5,7 +5,8 @@ import {resolve,join,basename,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import vm from 'node:vm';
 import {buildStudySnapshot} from '../scripts/build-study-snapshot.mjs';
-import {buildStudyPriorities,studyPrioritiesCsv} from '../src/domains/study-priorities.mjs';
+import {buildMarksStudyPriorities,buildStudyPriorities,studyPrioritiesCsv} from '../src/domains/study-priorities.mjs';
+import {studyHeroSummary,studyPercent} from '../src/domains/study-presentation.mjs';
 
 const startupSource=await readFile(new URL('../src/app/startup.js',import.meta.url),'utf8');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -64,17 +65,18 @@ test('the skip link focuses visible content without changing the routed hash',()
 
 test('build-time no-JavaScript content and downloadable priorities match the canonical question records',async()=>{
  const source=await readFile(new URL('../dist/research-data.js',import.meta.url),'utf8'),context={window:{}};vm.createContext(context);vm.runInContext(source,context);
- const model=buildStudyPriorities(context.window.RESEARCH.questions),root=await mkdtemp(join(tmpdir(),'gate-study-snapshot-'));
+ const model=buildMarksStudyPriorities(context.window.RESEARCH.questions),root=await mkdtemp(join(tmpdir(),'gate-study-snapshot-'));
  try{
   await mkdir(resolve(root,'dist'),{recursive:true});await mkdir(resolve(root,'src/ui'),{recursive:true});
   await writeFile(resolve(root,'dist/research-data.js'),source);
   await writeFile(resolve(root,'src/ui/index.html'),await readFile(new URL('../src/ui/index.html',import.meta.url),'utf8'));
   const html=await buildStudySnapshot(root),fallback=html.match(/<main id="startupFallback"[\s\S]*?<\/main>/)?.[0];
-  assert(fallback);assert.match(fallback,/Start with General Aptitude/);assert.match(fallback,/15\.4%/);assert.match(fallback,/80 of 520/);
+  assert(fallback);assert(fallback.includes(studyHeroSummary(model).title));assert.match(fallback,/Communications, Analog Circuits and Digital Circuits/);assert.match(fallback,/248 of 800 recorded marks/);assert.match(fallback,/Analog Circuits and Signals and Systems show the biggest rise/);assert.match(fallback,/Future papers can differ/);
   assert.match(fallback,/<dt>Annual papers<\/dt><dd>8<\/dd>/);assert.match(fallback,/<dt>Subjects<\/dt><dd>10<\/dd>/);assert.match(fallback,/2019–2026/);
-  assert.equal((fallback.match(/<li>/g)||[]).length,model.rows.length);assert(!/\b(?:IRT|RCAI|data dictionary|ambiguous tags)\b/.test(fallback));
+  const coreList=fallback.match(/<ol>([\s\S]*?)<\/ol>/)?.[1];assert(coreList);assert.equal((coreList.match(/<li>/g)||[]).length,model.coreRows.length);assert(!coreList.includes('General Aptitude'));assert(!coreList.includes('Engineering Mathematics'));for(const row of model.coreRows){assert(coreList.includes(studyPercent(row.share)));for(const annual of row.annual)assert(coreList.includes(annual.year+': '+annual.marks));}
+  assert.equal((fallback.match(/<li>/g)||[]).length,model.rows.length);assert.match(fallback,/Fixed sections: prepare alongside, not as a first priority/);assert(!/\b(?:IRT|RCAI|data dictionary|ambiguous tags)\b/.test(fallback));
   assert.match(fallback,/href="study-priorities.csv"/);assert.match(html,/<noscript>[\s\S]*#startupState\{display:none!important\}/);
-  assert.equal(await readFile(resolve(root,'dist/study-priorities.csv'),'utf8'),studyPrioritiesCsv(model));
+  assert.equal(await readFile(resolve(root,'dist/study-priorities.csv'),'utf8'),studyPrioritiesCsv(buildStudyPriorities(context.window.RESEARCH.questions)),'legacy CSV is retained until its separate export migration');
   const exported=JSON.parse(await readFile(resolve(root,'dist/study-priorities.json'),'utf8'));assert.equal(exported.totalQuestions,model.totalQuestions);assert.equal(exported.rows[0].share,model.rows[0].share);
  }finally{
   assert.equal(dirname(root),resolve(tmpdir()));assert(basename(root).startsWith('gate-study-snapshot-'));await rm(root,{recursive:true,force:true});
