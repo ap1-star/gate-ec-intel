@@ -1,7 +1,7 @@
 import {annualShareMaximum,studySparklineHtml} from './study-sparkline.mjs';
 import {buildMarksStudyPriorities} from '../domains/study-priorities.mjs';
 import {studyHeroSummary,studyTrendText,studyNumber,studyPercent,STUDY_COMMON_NOTE} from '../domains/study-presentation.mjs';
-import {studyTopicsHtml} from './study-planner-topics.mjs';
+import {studyTopicsHtml,handleStudyTopicSort} from './study-planner-topics.mjs';
 import {applyStudyPreferences,normalizeStudyPreferences,STUDY_STRENGTH_FACTORS} from '../domains/study-personalization.mjs';
 import {marksStudyPrioritiesCsv} from '../domains/study-export.mjs';
 import {studyMethodologyHtml} from './study-methodology.mjs';
@@ -95,6 +95,7 @@ export function createStudyPlannerFeature(bridge){
   return false;
  }
  function handleChange(event){
+  if(handleStudyTopicSort(event))return true;
   const target=event.target,strength=target.closest?.('[data-study-strength]');
   if(strength){const current=getModel(),subject=strength.dataset.studyStrength;if(!Object.hasOwn(current.preferences.strengths,subject)||!Object.hasOwn(STUDY_STRENGTH_FACTORS,strength.value))return false;updatePreferences({...current.preferences,strengths:{...current.preferences.strengths,[subject]:strength.value}},strengthId(subject));return true;}
   return false;

@@ -56,7 +56,7 @@ function topicLabel(question){
 function sourcePaperUrl(question){
  try{const url=new URL(question.source?.url);if(!['https:','http:'].includes(url.protocol))return null;url.hash='';return url.href;}catch{return null;}
 }
-function subjectTopics(records,{marksAvailable,totalQuestions,totalMarks,recentYears,recentRecords,totalRecentPapers,recentUnit,paperKey}){
+function subjectTopics(records,{marksAvailable,totalQuestions,totalMarks,observedYears,recentYears,recentRecords,totalRecentPapers,recentUnit,paperKey}){
  const groups=new Map(),missing=[];let familyQuestionCount=0,fallbackQuestionCount=0;
  for(const question of records){
   const label=topicLabel(question);
@@ -71,8 +71,14 @@ function subjectTopics(records,{marksAvailable,totalQuestions,totalMarks,recentY
  const share=(count,marks,totalCount,totalMarks)=>percent(marksAvailable?marks:count,marksAvailable?totalMarks:totalCount);
  const topics=[...groups.values()].map(group=>{
   const recent=group.records.filter(question=>recentYears.includes(Number(question.year))),marks=knownMarks(group.records),recentMarks=knownMarks(recent),recentPaperCount=new Set(recent.map(paperKey)).size;
-  return {topic:group.topic,granularity:group.granularity,granularityLabel:group.granularityLabel,questionCount:group.records.length,marks:marksAvailable?marks:null,knownMarks:marks,subjectShare:share(group.records.length,marks,records.length,subjectMarks),shareOfTotal:share(group.records.length,marks,totalQuestions,totalMarks),recentQuestionCount:recent.length,recentMarks:marksAvailable?recentMarks:null,recentKnownMarks:recentMarks,recentPaperCount,totalRecentPapers,recentUnit,recentFrequencyPercent:percent(recentPaperCount,totalRecentPapers),recentSubjectShare:recentSubject.length?share(recent.length,recentMarks,recentSubject.length,recentSubjectMarks):null,recentShareOfTotal:share(recent.length,recentMarks,recentRecords.length,recentTotalMarks)};
+  // Repetition counts distinct observed years, never questions or paper sets.
+  const appearanceYears=[...new Set(group.records.map(question=>Number(question.year)))].sort((a,b)=>a-b),identifiableQuestionCount=group.records.filter(question=>typeof question.id==='string'&&question.id.trim()).length;
+  return {topic:group.topic,granularity:group.granularity,granularityLabel:group.granularityLabel,questionCount:group.records.length,identifiableQuestionCount,appearanceYears,yearsAppeared:appearanceYears.length,totalObservedYears:observedYears.length,yearCoveragePercent:percent(appearanceYears.length,observedYears.length),marks:marksAvailable?marks:null,knownMarks:marks,subjectShare:share(group.records.length,marks,records.length,subjectMarks),shareOfTotal:share(group.records.length,marks,totalQuestions,totalMarks),recentQuestionCount:recent.length,recentMarks:marksAvailable?recentMarks:null,recentKnownMarks:recentMarks,recentPaperCount,totalRecentPapers,recentUnit,recentFrequencyPercent:percent(recentPaperCount,totalRecentPapers),recentSubjectShare:recentSubject.length?share(recent.length,recentMarks,recentSubject.length,recentSubjectMarks):null,recentShareOfTotal:share(recent.length,recentMarks,recentRecords.length,recentTotalMarks)};
  }).sort((a,b)=>(marksAvailable?b.marks-a.marks:b.questionCount-a.questionCount)||a.topic.localeCompare(b.topic,'en')||Number(a.granularity!=='topic_family')-Number(b.granularity!=='topic_family')).map((topic,index)=>({...topic,rank:index+1}));
+ const repetitionOrder=[...topics].sort((a,b)=>b.yearsAppeared-a.yearsAppeared||(marksAvailable?b.marks-a.marks:b.questionCount-a.questionCount)||a.topic.localeCompare(b.topic,'en')||Number(a.granularity!=='topic_family')-Number(b.granularity!=='topic_family'));
+ // Store ranks on the existing topic objects, not a second serialized topic list.
+ for(const [index,topic] of repetitionOrder.entries())topic.repeatRank=index+1;
+ for(const topic of topics)topic.marksRank=topic.rank;
  const taggedQuestionCount=records.length-missing.length,knownMissingMarks=knownMarks(missing);
  return {topics,topicsAvailable:topics.length>0,topicGranularity:familyQuestionCount&&fallbackQuestionCount?'mixed':familyQuestionCount?'topic_family':fallbackQuestionCount?'reviewed_topic':'unavailable',topicCoveragePercent:percent(taggedQuestionCount,records.length),missingTopicQuestionCount:missing.length,missingTopicMarks:marksAvailable?knownMissingMarks:null,topicCoverage:{familyQuestionCount,fallbackQuestionCount,taggedQuestionCount,missingQuestionCount:missing.length,taggedMarks:marksAvailable?subjectMarks-knownMissingMarks:null,missingMarks:marksAvailable?knownMissingMarks:null,knownTaggedMarks:subjectMarks-knownMissingMarks,knownMissingMarks}};
 }
@@ -128,7 +134,7 @@ export function buildMarksStudyPriorities(questions=[]){
   const earlierShare=trendAvailable?shareFor(earlier.questionCount,earlier.knownMarks,earlierPeriod.questionCount,earlierPeriod.knownMarks):null;
   const recentShare=trendAvailable?shareFor(recent.questionCount,recent.knownMarks,recentPeriod.questionCount,recentPeriod.knownMarks):null;
   const groupKey=studyGroup(subject),marksShare=marksAvailable?percent(knownMarks,totalMarks):null,questionShare=percent(questionCount,records.length),share=marksAvailable?marksShare:questionShare;
-  const topics=subjectTopics(records.filter(question=>question.subject.trim()===subject),{marksAvailable,totalQuestions:records.length,totalMarks,recentYears:topicRecentYears,recentRecords,totalRecentPapers,recentUnit,paperKey});
+  const topics=subjectTopics(records.filter(question=>question.subject.trim()===subject),{marksAvailable,totalQuestions:records.length,totalMarks,observedYears:years,recentYears:topicRecentYears,recentRecords,totalRecentPapers,recentUnit,paperKey});
   return {subject,groupKey,group:groupNames[groupKey],rank:null,questionCount,marks:marksAvailable?knownMarks:null,knownMarks,marksShare,questionShare,share,barPercent:share,earlierQuestionCount:trendAvailable?earlier.questionCount:null,recentQuestionCount:trendAvailable?recent.questionCount:null,earlierMarks:marksAvailable&&trendAvailable?earlier.knownMarks:null,recentMarks:marksAvailable&&trendAvailable?recent.knownMarks:null,earlierShare,recentShare,trendPp:trendAvailable?recentShare-earlierShare:null,annual,...topics};
  });
  const sortedGroup=groupKey=>rows.filter(row=>row.groupKey===groupKey).sort((a,b)=>b.share-a.share||a.subject.localeCompare(b.subject,'en')).map((row,index)=>({...row,rank:groupKey==='core'?index+1:null}));
