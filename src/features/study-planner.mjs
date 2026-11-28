@@ -2,6 +2,7 @@ import {buildMarksStudyPriorities} from '../domains/study-priorities.mjs';
 import {studyHeroSummary,studyTrendText,studyNumber,studyPercent} from '../domains/study-presentation.mjs';
 import {studyTopicsHtml} from './study-planner-topics.mjs';
 import {applyStudyPreferences,normalizeStudyPreferences,STUDY_STRENGTH_FACTORS} from '../domains/study-personalization.mjs';
+import {marksStudyPrioritiesCsv} from '../domains/study-export.mjs';
 
 const E=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const pct=studyPercent;
@@ -28,7 +29,7 @@ function secondaryHtml(rows,model,kind){if(!rows.length)return '';const common=k
 export function studyPlannerHtml(model,{storageNotice=''}={}){
  if(!model.rows.length)return '<div class="study-empty"><h2>Study priorities are unavailable</h2><p>The question dataset could not provide a valid subject list.</p><a class="button" href="study-priorities.csv" download>Download the priority list</a></div>';
  const hero=studyHeroSummary(model),marksBased=model.basis==='marks',unit=marksBased?'marks':'questions';
- return '<div class="study-priorities">'+(model.fallbackNote?'<p class="study-fallback-note" role="status">'+E(model.fallbackNote)+'</p>':'')+'<section class="study-hero" aria-labelledby="studyInsight"><div><span class="study-kicker">A clear place to start</span><h2 id="studyInsight">'+E(hero.title)+'</h2><p><strong>'+E(hero.subjects)+'</strong></p><p>'+E(hero.allocation)+'</p>'+(hero.rising?'<p class="study-hero-note">'+E(hero.rising)+'</p>':'')+'<p class="study-hero-note">'+E(hero.caveat)+'</p></div><a class="button study-download" href="study-priorities.csv" download>Download priority list (CSV)</a></section>'+adjustmentsHtml(model,storageNotice)+
+ return '<div class="study-priorities">'+(model.fallbackNote?'<p class="study-fallback-note" role="status">'+E(model.fallbackNote)+'</p>':'')+'<section class="study-hero" aria-labelledby="studyInsight"><div><span class="study-kicker">A clear place to start</span><h2 id="studyInsight">'+E(hero.title)+'</h2><p><strong>'+E(hero.subjects)+'</strong></p><p>'+E(hero.allocation)+'</p>'+(hero.rising?'<p class="study-hero-note">'+E(hero.rising)+'</p>':'')+'<p class="study-hero-note">'+E(hero.caveat)+'</p></div><a class="button study-download" href="study-priorities.csv" download data-study-download>Download priority list (CSV)</a></section>'+adjustmentsHtml(model,storageNotice)+
  '<section class="study-list-section" aria-labelledby="studyListTitle"><div class="study-list-heading"><div><h2 id="studyListTitle">Core EC study priorities</h2><p>'+(model.personalized?'Your order combines recorded '+unit+' share, recent change and your stated strengths. The bars still show the recorded '+unit+' shares.':'Subjects are ordered by share of the '+studyNumber(marksBased?model.totalMarks:model.totalQuestions)+' recorded '+unit+'.')+' Common sections are kept separate below.</p></div><span>'+model.yearCount+' papers · '+model.totalQuestions+' questions</span></div><p class="study-trend-note">Recent years: '+model.recentPeriod.label+'. Earlier years: '+model.earlierPeriod.label+'. Changes compare '+unit+' shares in percentage points.</p><ol class="study-priority-list">'+model.coreRows.map(row=>'<li data-study-subject="'+E(row.subject)+'"><div class="study-row-title"><span class="study-rank" aria-hidden="true">'+row.rank+'</span><div><h3>'+E(row.subject)+'</h3><p>'+shareHtml(row,model)+'</p>'+strengthHtml(row)+(model.personalized?'<p class="study-priority-score">Study priority score: '+studyNumber(row.priorityScore)+'</p>':'')+'</div></div><div class="study-row-evidence"><div class="study-share-bar" aria-hidden="true"><span style="width:'+row.barPercent+'%"></span></div><p class="study-trend '+(row.trendPp>0?'is-up':row.trendPp<0?'is-down':'')+'">'+E(studyTrendText(row))+'</p></div><a class="study-evidence-link" data-study-evidence href="'+E(studyEvidenceHref(row.subject,model))+'" aria-label="See the evidence for '+E(row.subject)+'">See the evidence</a>'+annualHtml(row,model)+studyTopicsHtml(row,model)+'</li>').join('')+'</ol></section>'+secondaryHtml(model.commonRows,model,'common')+secondaryHtml(model.otherRows,model,'other')+'<p class="study-limits">This order describes recorded '+unit+', not a prediction or a personal diagnosis. Your weak areas and the full syllabus still matter. <a href="#study-plan">Build your own dated schedule</a></p></div>';
 }
 export function createStudyPlannerFeature(bridge){
@@ -65,6 +66,14 @@ export function createStudyPlannerFeature(bridge){
   if(pendingControl){globalThis.document?.getElementById(pendingControl)?.focus();pendingControl=null;}
  }
  function handleClick(event){
+  if(event.target.closest?.('[data-study-download]')){
+   event.preventDefault();
+   const file={filename:'gate-ec-study-priorities.csv',text:marksStudyPrioritiesCsv(getModel()),mime:'text/csv;charset=utf-8'};
+   if(bridge.download){bridge.download(file);return true;}
+   try{const url=URL.createObjectURL(new Blob([file.text],{type:file.mime})),anchor=document.createElement('a');anchor.href=url;anchor.download=file.filename;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+   catch{bridge.toast?.('The CSV could not be prepared. Please try downloading again.');}
+   return true;
+  }
   if(event.target.closest?.('[data-study-reset]')){getModel();preferenceInput={};model=null;savePreferences(true);pendingControl='studyPreferencesReset';bridge.render();return true;}
   const mode=event.target.closest?.('[data-study-mode]');
   if(mode){event.preventDefault();pendingTab=mode.dataset.studyMode;remember(pendingTab);bridge.navigate(pendingTab);return true;}

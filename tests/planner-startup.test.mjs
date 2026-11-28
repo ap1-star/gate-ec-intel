@@ -5,7 +5,8 @@ import {resolve,join,basename,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import vm from 'node:vm';
 import {buildStudySnapshot} from '../scripts/build-study-snapshot.mjs';
-import {buildMarksStudyPriorities,buildStudyPriorities,studyPrioritiesCsv} from '../src/domains/study-priorities.mjs';
+import {buildMarksStudyPriorities} from '../src/domains/study-priorities.mjs';
+import {marksStudyPrioritiesCsv} from '../src/domains/study-export.mjs';
 import {studyHeroSummary,studyPercent} from '../src/domains/study-presentation.mjs';
 
 const startupSource=await readFile(new URL('../src/app/startup.js',import.meta.url),'utf8');
@@ -76,7 +77,7 @@ test('build-time no-JavaScript content and downloadable priorities match the can
   const coreList=fallback.match(/<ol>([\s\S]*?)<\/ol>/)?.[1];assert(coreList);assert.equal((coreList.match(/<li>/g)||[]).length,model.coreRows.length);assert(!coreList.includes('General Aptitude'));assert(!coreList.includes('Engineering Mathematics'));for(const row of model.coreRows){assert(coreList.includes(studyPercent(row.share)));for(const annual of row.annual)assert(coreList.includes(annual.year+': '+annual.marks));}
   assert.equal((fallback.match(/<li>/g)||[]).length,model.rows.length);assert.match(fallback,/Fixed sections: prepare alongside, not as a first priority/);assert(!/\b(?:IRT|RCAI|data dictionary|ambiguous tags)\b/.test(fallback));
   assert.match(fallback,/href="study-priorities.csv"/);assert.match(html,/<noscript>[\s\S]*#startupState\{display:none!important\}/);
-  assert.equal(await readFile(resolve(root,'dist/study-priorities.csv'),'utf8'),studyPrioritiesCsv(buildStudyPriorities(context.window.RESEARCH.questions)),'legacy CSV is retained until its separate export migration');
+  assert.equal(await readFile(resolve(root,'dist/study-priorities.csv'),'utf8'),marksStudyPrioritiesCsv(model),'default static CSV matches the same marks model');
   const exported=JSON.parse(await readFile(resolve(root,'dist/study-priorities.json'),'utf8'));assert.equal(exported.totalQuestions,model.totalQuestions);assert.equal(exported.rows[0].share,model.rows[0].share);
  }finally{
   assert.equal(dirname(root),resolve(tmpdir()));assert(basename(root).startsWith('gate-study-snapshot-'));await rm(root,{recursive:true,force:true});

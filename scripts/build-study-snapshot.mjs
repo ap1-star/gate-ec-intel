@@ -2,7 +2,9 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import vm from 'node:vm';
-import {buildMarksStudyPriorities,buildStudyPriorities,studyPrioritiesCsv} from '../src/domains/study-priorities.mjs';
+import {buildMarksStudyPriorities} from '../src/domains/study-priorities.mjs';
+import {applyStudyPreferences} from '../src/domains/study-personalization.mjs';
+import {marksStudyPrioritiesCsv} from '../src/domains/study-export.mjs';
 import {studyHeroSummary,studyTrendText,studyNumber,studyPercent} from '../src/domains/study-presentation.mjs';
 import {studyTopicsHtml} from '../src/features/study-planner-topics.mjs';
 
@@ -20,12 +22,11 @@ export async function buildStudySnapshot(root){
  const context={window:{}};vm.createContext(context);
  vm.runInContext(await readFile(resolve(root,'dist/research-data.js'),'utf8'),context,{timeout:5000,filename:'research-data.js'});
  if(!Array.isArray(context.window.RESEARCH?.questions))throw new Error('Cannot build the public study snapshot without the canonical question dataset.');
- const model=buildMarksStudyPriorities(context.window.RESEARCH.questions);
+ const model=applyStudyPreferences(buildMarksStudyPriorities(context.window.RESEARCH.questions));
  const template=await readFile(resolve(root,'src/ui/index.html'),'utf8');
  if(!template.includes('<!--STUDY_SNAPSHOT-->'))throw new Error('The public HTML is missing its study snapshot marker.');
  await mkdir(resolve(root,'dist'),{recursive:true});
- // The legacy CSV stays intact until the separate export migration step.
- await writeFile(resolve(root,'dist/study-priorities.csv'),studyPrioritiesCsv(buildStudyPriorities(context.window.RESEARCH.questions)),'utf8');
+ await writeFile(resolve(root,'dist/study-priorities.csv'),marksStudyPrioritiesCsv(model),'utf8');
  await writeFile(resolve(root,'dist/study-priorities.json'),JSON.stringify(model),'utf8');
  return template.replaceAll('<!--STUDY_SNAPSHOT-->',studySnapshotHtml(model));
 }
