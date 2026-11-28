@@ -1,0 +1,805 @@
+{
+  "auditVersion": 1,
+  "source": {
+    "path": "dist/research-data.js",
+    "sha256": "8384bb23168535decf71ca5d7778c9b2efc8f61a84a517e1480659cbf258dcc4",
+    "datasetVersion": "4.0-quality-release-candidate",
+    "generatedDate": "2026-11-12",
+    "publicRelease": "V5.0-source-linked"
+  },
+  "totals": {
+    "questions": 520,
+    "uniqueQuestionIds": 520,
+    "totalMarks": 800,
+    "years": [
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "subjects": 10,
+    "reviewedTopics": 224,
+    "topicFamilies": 59
+  },
+  "schema": [
+    {
+      "field": "marks",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 2
+    },
+    {
+      "field": "subject",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 10
+    },
+    {
+      "field": "topic",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 224
+    },
+    {
+      "field": "microtopic",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 496
+    },
+    {
+      "field": "topic_family",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 59
+    },
+    {
+      "field": "year",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 8
+    },
+    {
+      "field": "section",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 2
+    },
+    {
+      "field": "paper_order",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 65
+    },
+    {
+      "field": "official_number",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 65
+    },
+    {
+      "field": "type",
+      "present": 520,
+      "missing": 0,
+      "valid": 520,
+      "distinct": 3
+    },
+    {
+      "field": "paper",
+      "present": 0,
+      "missing": 520,
+      "valid": 0,
+      "distinct": 0
+    },
+    {
+      "field": "set",
+      "present": 0,
+      "missing": 520,
+      "valid": 0,
+      "distinct": 0
+    },
+    {
+      "field": "paper_id",
+      "present": 0,
+      "missing": 520,
+      "valid": 0,
+      "distinct": 0
+    },
+    {
+      "field": "paper_set",
+      "present": 0,
+      "missing": 520,
+      "valid": 0,
+      "distinct": 0
+    }
+  ],
+  "marksDistribution": {
+    "1": 240,
+    "2": 280
+  },
+  "questionTypes": {
+    "MCQ": 315,
+    "MSQ": 50,
+    "NAT": 155
+  },
+  "annual": [
+    {
+      "year": 2019,
+      "questions": 65,
+      "marks": 100,
+      "sourceUrls": [
+        "https://gate2026.iitg.ac.in/doc/download/2019/ec_2019.pdf"
+      ],
+      "sections": {
+        "EC": 55,
+        "GA": 10
+      },
+      "types": {
+        "MCQ": 40,
+        "NAT": 25
+      }
+    },
+    {
+      "year": 2020,
+      "questions": 65,
+      "marks": 100,
+      "sourceUrls": [
+        "https://gate2026.iitg.ac.in/doc/download/2020/ec_2020.pdf"
+      ],
+      "sections": {
+        "EC": 55,
+        "GA": 10
+      },
+      "types": {
+        "MCQ": 42,
+        "NAT": 23
+      }
+    },
+    {
+      "year": 2021,
+      "questions": 65,
+      "marks": 100,
+      "sourceUrls": [
+        "https://gate2026.iitg.ac.in/doc/download/2021/ec_2021.pdf"
+      ],
+      "sections": {
+        "EC": 55,
+        "GA": 10
+      },
+      "types": {
+        "MCQ": 35,
+        "NAT": 30
+      }
+    },
+    {
+      "year": 2022,
+      "questions": 65,
+      "marks": 100,
+      "sourceUrls": [
+        "https://gate2026.iitg.ac.in/doc/download/2022/ec_2022.pdf"
+      ],
+      "sections": {
+        "EC": 55,
+        "GA": 10
+      },
+      "types": {
+        "MCQ": 33,
+        "MSQ": 14,
+        "NAT": 18
+      }
+    },
+    {
+      "year": 2023,
+      "questions": 65,
+      "marks": 100,
+      "sourceUrls": [
+        "https://gate2026.iitg.ac.in/doc/download/2023/ec_2023.pdf"
+      ],
+      "sections": {
+        "EC": 55,
+        "GA": 10
+      },
+      "types": {
+        "MCQ": 45,
+        "MSQ": 4,
+        "NAT": 16
+      }
+    },
+    {
+      "year": 2024,
+      "questions": 65,
+      "marks": 100,
+      "sourceUrls": [
+        "https://gate2026.iitg.ac.in/doc/download/2024/EC24S7.pdf"
+      ],
+      "sections": {
+        "EC": 55,
+        "GA": 10
+      },
+      "types": {
+        "MCQ": 39,
+        "MSQ": 8,
+        "NAT": 18
+      }
+    },
+    {
+      "year": 2025,
+      "questions": 65,
+      "marks": 100,
+      "sourceUrls": [
+        "https://gate2026.iitg.ac.in/doc/download/2025/EC2025.pdf"
+      ],
+      "sections": {
+        "EC": 55,
+        "GA": 10
+      },
+      "types": {
+        "MCQ": 39,
+        "MSQ": 14,
+        "NAT": 12
+      }
+    },
+    {
+      "year": 2026,
+      "questions": 65,
+      "marks": 100,
+      "sourceUrls": [
+        "https://gate2026.iitg.ac.in/doc/download/2026/QPs/EC.pdf"
+      ],
+      "sections": {
+        "EC": 55,
+        "GA": 10
+      },
+      "types": {
+        "MCQ": 42,
+        "MSQ": 10,
+        "NAT": 13
+      }
+    }
+  ],
+  "marksBySubjectYear": [
+    {
+      "subject": "Analog Circuits",
+      "group": "Core EC subjects",
+      "questionCount": 53,
+      "marks": 85,
+      "marksShare": 10.625,
+      "yearMarks": [
+        9,
+        11,
+        9,
+        11,
+        10,
+        10,
+        13,
+        12
+      ],
+      "earlierMarks": 29,
+      "recentMarks": 35,
+      "earlierShare": 9.666666666666666,
+      "recentShare": 11.666666666666666,
+      "trendPpChange": 2,
+      "topicCount": 27,
+      "topicFamilyCount": 8
+    },
+    {
+      "subject": "Communications",
+      "group": "Core EC subjects",
+      "questionCount": 54,
+      "marks": 86,
+      "marksShare": 10.75,
+      "yearMarks": [
+        10,
+        9,
+        16,
+        12,
+        7,
+        10,
+        12,
+        10
+      ],
+      "earlierMarks": 35,
+      "recentMarks": 32,
+      "earlierShare": 11.666666666666666,
+      "recentShare": 10.666666666666666,
+      "trendPpChange": -1,
+      "topicCount": 28,
+      "topicFamilyCount": 6
+    },
+    {
+      "subject": "Control Systems",
+      "group": "Core EC subjects",
+      "questionCount": 41,
+      "marks": 68,
+      "marksShare": 8.5,
+      "yearMarks": [
+        10,
+        10,
+        6,
+        8,
+        9,
+        8,
+        10,
+        7
+      ],
+      "earlierMarks": 26,
+      "recentMarks": 25,
+      "earlierShare": 8.666666666666666,
+      "recentShare": 8.333333333333334,
+      "trendPpChange": -0.33333333333333215,
+      "topicCount": 29,
+      "topicFamilyCount": 7
+    },
+    {
+      "subject": "Digital Circuits",
+      "group": "Core EC subjects",
+      "questionCount": 52,
+      "marks": 77,
+      "marksShare": 9.625,
+      "yearMarks": [
+        10,
+        11,
+        9,
+        8,
+        6,
+        11,
+        9,
+        13
+      ],
+      "earlierMarks": 30,
+      "recentMarks": 33,
+      "earlierShare": 10,
+      "recentShare": 11,
+      "trendPpChange": 1,
+      "topicCount": 27,
+      "topicFamilyCount": 6
+    },
+    {
+      "subject": "Electromagnetics",
+      "group": "Core EC subjects",
+      "questionCount": 38,
+      "marks": 61,
+      "marksShare": 7.625,
+      "yearMarks": [
+        9,
+        8,
+        8,
+        4,
+        11,
+        6,
+        8,
+        7
+      ],
+      "earlierMarks": 25,
+      "recentMarks": 21,
+      "earlierShare": 8.333333333333334,
+      "recentShare": 7,
+      "trendPpChange": -1.333333333333334,
+      "topicCount": 23,
+      "topicFamilyCount": 5
+    },
+    {
+      "subject": "Electronic Devices",
+      "group": "Core EC subjects",
+      "questionCount": 45,
+      "marks": 70,
+      "marksShare": 8.75,
+      "yearMarks": [
+        11,
+        10,
+        6,
+        10,
+        7,
+        12,
+        7,
+        7
+      ],
+      "earlierMarks": 27,
+      "recentMarks": 26,
+      "earlierShare": 9,
+      "recentShare": 8.666666666666666,
+      "trendPpChange": -0.3333333333333339,
+      "topicCount": 25,
+      "topicFamilyCount": 6
+    },
+    {
+      "subject": "Engineering Mathematics",
+      "group": "Common sections",
+      "questionCount": 71,
+      "marks": 102,
+      "marksShare": 12.75,
+      "yearMarks": [
+        13,
+        13,
+        13,
+        16,
+        13,
+        12,
+        13,
+        9
+      ],
+      "earlierMarks": 39,
+      "recentMarks": 34,
+      "earlierShare": 13,
+      "recentShare": 11.333333333333334,
+      "trendPpChange": -1.666666666666666,
+      "topicCount": 15,
+      "topicFamilyCount": 6
+    },
+    {
+      "subject": "General Aptitude",
+      "group": "Common sections",
+      "questionCount": 80,
+      "marks": 120,
+      "marksShare": 15,
+      "yearMarks": [
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "earlierMarks": 45,
+      "recentMarks": 45,
+      "earlierShare": 15,
+      "recentShare": 15,
+      "trendPpChange": 0,
+      "topicCount": 4,
+      "topicFamilyCount": 4
+    },
+    {
+      "subject": "Networks",
+      "group": "Core EC subjects",
+      "questionCount": 38,
+      "marks": 56,
+      "marksShare": 7,
+      "yearMarks": [
+        5,
+        5,
+        10,
+        9,
+        8,
+        6,
+        6,
+        7
+      ],
+      "earlierMarks": 20,
+      "recentMarks": 19,
+      "earlierShare": 6.666666666666667,
+      "recentShare": 6.333333333333333,
+      "trendPpChange": -0.3333333333333339,
+      "topicCount": 18,
+      "topicFamilyCount": 4
+    },
+    {
+      "subject": "Signals and Systems",
+      "group": "Core EC subjects",
+      "questionCount": 48,
+      "marks": 75,
+      "marksShare": 9.375,
+      "yearMarks": [
+        8,
+        8,
+        8,
+        7,
+        14,
+        10,
+        7,
+        13
+      ],
+      "earlierMarks": 24,
+      "recentMarks": 30,
+      "earlierShare": 8,
+      "recentShare": 10,
+      "trendPpChange": 2,
+      "topicCount": 28,
+      "topicFamilyCount": 7
+    }
+  ],
+  "trendDefinition": {
+    "earlierYears": [
+      2019,
+      2020,
+      2021
+    ],
+    "recentYears": [
+      2024,
+      2025,
+      2026
+    ],
+    "available": true,
+    "formula": "100 * subject_marks_in_recent_period / all_marks_in_recent_period - 100 * subject_marks_in_earlier_period / all_marks_in_earlier_period",
+    "basis": "Pooled marks share over the earliest and most recent three distinct available years; no overlapping periods."
+  },
+  "coreRanking": [
+    {
+      "rank": 1,
+      "subject": "Communications",
+      "marks": 86,
+      "marksShare": 10.75,
+      "trendPpChange": -1
+    },
+    {
+      "rank": 2,
+      "subject": "Analog Circuits",
+      "marks": 85,
+      "marksShare": 10.625,
+      "trendPpChange": 2
+    },
+    {
+      "rank": 3,
+      "subject": "Digital Circuits",
+      "marks": 77,
+      "marksShare": 9.625,
+      "trendPpChange": 1
+    },
+    {
+      "rank": 4,
+      "subject": "Signals and Systems",
+      "marks": 75,
+      "marksShare": 9.375,
+      "trendPpChange": 2
+    },
+    {
+      "rank": 5,
+      "subject": "Electronic Devices",
+      "marks": 70,
+      "marksShare": 8.75,
+      "trendPpChange": -0.3333333333333339
+    },
+    {
+      "rank": 6,
+      "subject": "Control Systems",
+      "marks": 68,
+      "marksShare": 8.5,
+      "trendPpChange": -0.33333333333333215
+    },
+    {
+      "rank": 7,
+      "subject": "Electromagnetics",
+      "marks": 61,
+      "marksShare": 7.625,
+      "trendPpChange": -1.333333333333334
+    },
+    {
+      "rank": 8,
+      "subject": "Networks",
+      "marks": 56,
+      "marksShare": 7,
+      "trendPpChange": -0.3333333333333339
+    }
+  ],
+  "topThreeCore": {
+    "subjects": [
+      "Communications",
+      "Analog Circuits",
+      "Digital Circuits"
+    ],
+    "marks": 248,
+    "marksShare": 31
+  },
+  "biggestRisingCoreSubjects": [
+    {
+      "subject": "Analog Circuits",
+      "trendPpChange": 2
+    },
+    {
+      "subject": "Signals and Systems",
+      "trendPpChange": 2
+    }
+  ],
+  "crosschecks": {
+    "subjectStats": [
+      {
+        "subject": "Analog Circuits",
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "subject": "Communications",
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "subject": "Control Systems",
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "subject": "Digital Circuits",
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "subject": "Electromagnetics",
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "subject": "Electronic Devices",
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "subject": "Engineering Mathematics",
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "subject": "General Aptitude",
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "subject": "Networks",
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "subject": "Signals and Systems",
+        "storedPresent": true,
+        "matches": true
+      }
+    ],
+    "yearStats": [
+      {
+        "year": 2019,
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "year": 2020,
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "year": 2021,
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "year": 2022,
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "year": 2023,
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "year": 2024,
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "year": 2025,
+        "storedPresent": true,
+        "matches": true
+      },
+      {
+        "year": 2026,
+        "storedPresent": true,
+        "matches": true
+      }
+    ],
+    "allMatch": true
+  },
+  "review": {
+    "reviewedFlag": 520,
+    "sourceVisualReviewFlag": 520,
+    "explicitOfficialMarksComparison": 390,
+    "withoutExplicitOfficialMarksComparisonByYear": [
+      {
+        "year": 2022,
+        "questions": 65
+      },
+      {
+        "year": 2023,
+        "questions": 65
+      }
+    ],
+    "qualityStatus": {
+      "no_open_flagged_issue": 300,
+      "requires_review": 220
+    },
+    "semanticVerdict": {
+      "consistent": 479,
+      "correction": 41
+    },
+    "independentHumanCertificationRecorded": 0,
+    "empiricalResponseRecords": 0
+  },
+  "sourceManifest": [
+    {
+      "year": 2019,
+      "url": "https://gate2026.iitg.ac.in/doc/download/2019/ec_2019.pdf",
+      "sha256": "73c7b52338e5e1eb568639d6305df1a95b884f144230c1596d5b869bf00f6daa",
+      "pages": 31,
+      "text_chars": 0,
+      "status": "downloaded"
+    },
+    {
+      "year": 2020,
+      "url": "https://gate2026.iitg.ac.in/doc/download/2020/ec_2020.pdf",
+      "sha256": "f6b51c7f9f433cd7eaaeb276e66abe5b9e9b2e7b8b14034d551515b6d6e7de2d",
+      "pages": 20,
+      "text_chars": 3390,
+      "status": "downloaded"
+    },
+    {
+      "year": 2021,
+      "url": "https://gate2026.iitg.ac.in/doc/download/2021/ec_2021.pdf",
+      "sha256": "cab9167225d3c92c96e7397bce53f3ebdc0f39a64c9740996a166e9913ff415c",
+      "pages": 39,
+      "text_chars": 0,
+      "status": "downloaded"
+    },
+    {
+      "year": 2022,
+      "url": "https://gate2026.iitg.ac.in/doc/download/2022/ec_2022.pdf",
+      "sha256": "890d52a60173aee6a8a5e01fc057ccf53bc1969e47324a25b219825dee2b709d",
+      "pages": 54,
+      "text_chars": 31235,
+      "status": "downloaded"
+    },
+    {
+      "year": 2023,
+      "url": "https://gate2026.iitg.ac.in/doc/download/2023/ec_2023.pdf",
+      "sha256": "38bf51bcd3ab44ddc8febcc39ebc5f09641cf28a045a33492da17fbb52e8d970",
+      "pages": 44,
+      "text_chars": 25123,
+      "status": "downloaded"
+    },
+    {
+      "year": 2024,
+      "url": "https://gate2026.iitg.ac.in/doc/download/2024/EC24S7.pdf",
+      "sha256": "4f7f4b0af084b3b6a1c2aa9a844515722dfa63ae61e02a583e90917933b2bde8",
+      "pages": 46,
+      "text_chars": 30862,
+      "status": "downloaded"
+    },
+    {
+      "year": 2025,
+      "url": "https://gate2026.iitg.ac.in/doc/download/2025/EC2025.pdf",
+      "sha256": "fe940ace98711b8cb21505fa265044b23b382e649f427d2aea933696a67932ef",
+      "pages": 52,
+      "text_chars": 32092,
+      "status": "downloaded"
+    },
+    {
+      "year": 2026,
+      "url": "https://gate2026.iitg.ac.in/doc/download/2026/QPs/EC.pdf",
+      "sha256": "ba2ca8d147480695485cea9411020d5f7b6ff5766529bd8f95b6a0b850ca0773",
+      "pages": 58,
+      "text_chars": 33027,
+      "status": "downloaded"
+    }
+  ],
+  "limitations": [
+    "Paper/set is not an explicit per-question field. The dataset has one official source URL per recorded year; section and question number are recorded. Do not infer or invent additional sets from filenames.",
+    "Marks and topic labels are present on every current question; presence is separate from independent verification. Marks-specific official-comparison metadata is absent on some reviewed records, as counted above.",
+    "Subject/topic labels were reviewed using AI semantic and official-source comparison. This audit computes stored values; it does not independently solve questions, re-open official PDFs or certify full transcriptions.",
+    "Stored quality flags can still require review. Preserve those flags and source links when displaying aggregates; do not translate a complete schema into a claim of complete data integrity.",
+    "Use the existing versioned topic_family labels for comparable topic groups across years; preserve the original reviewed topic and microtopic for evidence. Do not create new topic aliases silently.",
+    "Empirical solve-time, difficulty and candidate-response measurements are unavailable. Legacy uncalibrated time/IRT estimates must not be used as effort data.",
+    "If any record has missing/invalid marks in a future corpus, do not impute one or two marks or mix partial marks with complete counts: make the affected comparison unavailable or fall back consistently to question counts with a visible marks-data-unavailable label.",
+    "If topic data is missing, show Topic data not available yet (or an explicitly untagged bucket for partial coverage) rather than invent a topic. If fewer than six distinct years exist, the non-overlapping three-year trend is unavailable.",
+    "Share denominators include the common sections. Common sections remain visible separately from core-subject priority. Historical shares are not forecasts of future papers."
+  ]
+}
