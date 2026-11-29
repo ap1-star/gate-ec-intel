@@ -283,9 +283,51 @@ function hideTooltip() {
   const tooltip=document.getElementById('chartTooltip');
   if(tooltip)tooltip.hidden=true;
 }
+function labTopicContext(){
+ if(view!=='lab')return null;
+ const subject=$('#subject').value==='all'?researchState.subject:$('#subject').value;
+ const optionsByKey=new Map();
+ const topicOf=question=>question.topic_family?.trim()
+  ? {topic:question.topic_family.trim(),field:'topic_family'}
+  : {topic:question.topic?.trim(),field:'reviewed_topic'};
+ for(const question of R.questions){
+  if(question.subject!==subject)continue;
+  const option=topicOf(question);
+  if(option.topic)optionsByKey.set(JSON.stringify([option.field,option.topic]),option);
+ }
+ const options=[...optionsByKey.values()].sort((a,b)=>a.topic.localeCompare(b.topic,'en')||a.field.localeCompare(b.field,'en'));
+ if(!options.length)return null;
+ const params=new URLSearchParams(location.hash.split('?')[1]||'');
+ const field=params.get('topicField')==='reviewed_topic'?'reviewed_topic':'topic_family';
+ const requested=params.get('topic');
+ const active=params.get('subject')===subject&&researchState.subject===subject&&optionsByKey.has(JSON.stringify([field,requested]));
+ const rows=active?scope().filter(question=>{
+  const option=topicOf(question);
+  return question.subject===subject&&option.topic===requested&&option.field===field;
+ }):[];
+ return {subject,topic:active?requested:null,field,rows,options,scope:Object.fromEntries(['from','to','quality'].map(key=>[key,$('#'+key).value]))};
+}
+
+// Preserve all legacy Lab modules, with a shared topic cohort for charts and exports.
+const annualWithoutLabTopic=annual,descriptionWithoutLabTopic=scopeDescription;
+let labTopic=null;
+annual=function(subject=researchState.subject){
+ if(view!=='lab'||!labTopic?.topic)return annualWithoutLabTopic(subject);
+ return scopeYears().map(year=>sum(labTopic.rows.filter(q=>q.year===year&&q.subject===subject&&[1,2].includes(q.marks)).map(q=>q.marks)));
+};
+scopeDescription=function(){
+ const description=descriptionWithoutLabTopic();
+ return view==='lab'&&labTopic?.topic?description+' / '+labTopic.topic:description;
+};
+const resetScopeBeforeTopic=$('#reset').onclick;
+$('#reset').onclick=event=>{
+ if(view==='lab'&&new URLSearchParams(location.hash.split('?')[1]||'').has('topic'))location.hash='#lab';
+ resetScopeBeforeTopic?.call($('#reset'),event);
+};
 function updateContext() {
+  const contextRows=view==='lab'&&labTopic?.topic?labTopic.rows:scope();
   $('#researchContext').innerHTML='<div class="context-head"><h2>Research context</h2><button class="icon-button" data-ui-action="context" aria-label="Close research context">'+ui.icon('x')+'</button></div>'+
-    '<div class="context-content"><span class="field-caption">Current scope</span><strong>'+E(scopeDescription())+'</strong><p>'+scope().length+' records · '+sum(scope().map(q=>q.marks))+' marks</p>'+
+    '<div class="context-content"><span class="field-caption">Current scope</span><strong>'+E(scopeDescription())+'</strong><p>'+contextRows.length+' records · '+sum(contextRows.map(q=>q.marks))+' marks</p>'+
     '<span class="field-caption">Interpretation</span><p id="contextDefinition">'+E(notes[view])+'</p><a class="text-link" href="#evidence">Methods & assumptions '+ui.icon('arrow-up-right')+'</a>'+
     '<span class="field-caption">Research note</span><textarea id="localAnnotation" aria-label="Local research note" placeholder="Add a note for this workspace…">'+E(safeLoad('gate-v5-note-'+view,''))+'</textarea><small>Saved on this device.</small></div>';
 }
@@ -296,6 +338,7 @@ render = function() {
   const resolved=routeCatalog.resolve(requested);
   view=resolved.status==='available'&&routeFunctions[resolved.id]?resolved.id:'unavailable';
   const studyView=window.TerminalStudyView;studyView?.beforeRender(view);
+  labTopic=labTopicContext();
   ui.state.requested=resolved;
   document.body.className='ui-ready research-app'+(ui.state.collapsed?' sidebar-collapsed':'')+(contextVisible?' context-open':'');
   document.body.dataset.route=view;
@@ -309,7 +352,7 @@ render = function() {
   document.querySelector('.page-top>div:first-child').innerHTML=C.PageHeader({title:ui.names[view],description:ui.descriptions[view],eyebrow:view==='monitor'?'GATE EC / Historical intelligence':ui.activeGroup().label});
   document.querySelector('.page-actions').hidden=true;
   document.querySelector('.scope-bar').hidden=view.startsWith('recruitment')||['opportunities','placements','companies','gate-reports','psu-evidence','bits-offers','career-sources','technical-exams','recruiters','inference','responses','evidence','settings','unavailable','rank','admissions','institutes','psu','dashboard','profile','planner','study-plan','mocks','reminders','forum','admin'].includes(view);
-  $('#content').innerHTML=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?studyView?.helpHtml(view)||'':'')+(view==='evidence'?studyView?.methodologyHtml()||'':'')+ui.secondaryNavigation()+routeFunctions[view]();
+  $('#content').innerHTML=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?(studyView?.labTopicHtml?.(labTopic)||'')+(studyView?.helpHtml(view)||''):'')+(view==='evidence'?studyView?.methodologyHtml()||'':'')+ui.secondaryNavigation()+routeFunctions[view]();
   updateContext();
   hydratePanels();
   window.TerminalVisualization.apply(document.querySelector('#content'),theme);

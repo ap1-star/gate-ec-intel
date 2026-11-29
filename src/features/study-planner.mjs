@@ -1,3 +1,4 @@
+import {labTopicHtml} from './study-lab-topics.mjs';
 import {annualShareMaximum,studySparklineHtml} from './study-sparkline.mjs';
 import {buildMarksStudyPriorities} from '../domains/study-priorities.mjs';
 import {studyHeroSummary,studyTrendText,studyNumber,studyPercent,STUDY_COMMON_NOTE} from '../domains/study-presentation.mjs';
@@ -59,10 +60,12 @@ export function createStudyPlannerFeature(bridge){
   if(route==='planner'||route==='lab')remember(route);
   if(route==='planner')getModel();
   const hash=globalThis.location?.hash||'',p=params();
-  if(['lab','questions'].includes(route)&&p.get('studyEvidence')==='1'&&hash!==lastScopeHash){bridge.applyResearchParams?.(p);lastScopeHash=hash;}
+  const newLink=hash!==lastScopeHash;
+  lastScopeHash=hash;
+  if(newLink&&((route==='lab'&&p.size)||(route==='questions'&&p.get('studyEvidence')==='1')))bridge.applyResearchParams?.(p);
  }
  function evidenceHtml(route){
-  if(route!=='lab'||params().get('studyEvidence')!=='1')return '';
+  if(route!=='lab'||params().get('studyEvidence')!=='1'||params().has('topic'))return '';
   const m=getModel(),subject=params().get('subject'),row=m.rows.find(x=>x.subject===subject);
   if(!row)return '';
   return '<aside class="study-evidence-summary" aria-label="Study Planner evidence"><strong>'+E(subject)+': '+(m.basis==='marks'?studyNumber(row.marks)+' of '+studyNumber(m.totalMarks)+' marks ('+pct(row.share)+')':row.questionCount+' of '+m.totalQuestions+' questions ('+pct(row.share)+')')+'</strong>'+(m.basis==='marks'?'<p>'+row.questionCount+' of '+m.totalQuestions+' question records.</p>':'')+(m.fallbackNote?'<p>'+E(m.fallbackNote)+'</p>':'')+'<p>Same full '+m.years[0]+'–'+m.years.at(-1)+' dataset as the Study Planner. Matching subject and years are applied below; these research controls remain available for further exploration.</p><a href="#questions?'+E(new URLSearchParams({subject,from:String(m.years[0]),to:String(m.years.at(-1)),quality:'all',studyEvidence:'1'}))+'">Inspect the question records</a></aside>';
@@ -96,6 +99,12 @@ export function createStudyPlannerFeature(bridge){
  }
  function handleChange(event){
   if(handleStudyTopicSort(event))return true;
+  const labSelect=event.target.closest?.('[data-study-lab-topic]');
+  if(labSelect?.value.startsWith('#lab?')){
+   pendingControl='studyLabTopic';
+   bridge.navigate('lab',Object.fromEntries(new URLSearchParams(labSelect.value.split('?')[1])));
+   return true;
+  }
   const target=event.target,strength=target.closest?.('[data-study-strength]');
   if(strength){const current=getModel(),subject=strength.dataset.studyStrength;if(!Object.hasOwn(current.preferences.strengths,subject)||!Object.hasOwn(STUDY_STRENGTH_FACTORS,strength.value))return false;updatePreferences({...current.preferences,strengths:{...current.preferences.strengths,[subject]:strength.value}},strengthId(subject));return true;}
   return false;
@@ -104,5 +113,5 @@ export function createStudyPlannerFeature(bridge){
   const tab=event.target.closest?.('[data-study-mode]');if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return false;
   event.preventDefault();pendingTab=event.key==='Home'?'planner':event.key==='End'?'lab':tab.dataset.studyMode==='planner'?'lab':'planner';remember(pendingTab);bridge.navigate(pendingTab);return true;
  }
- return {renderers:{planner:()=>studyPlannerHtml(getModel(),{storageNotice})},names:{planner:'What should you study first?'},descriptions:{planner:'Marks, topic patterns and your strengths in one study order. No account needed.'},modeHtml,beforeRender,evidenceHtml,helpHtml,methodologyHtml:()=>studyMethodologyHtml(getModel()),afterShellRender,handleClick,handleChange,handleKeyDown,getModel};
+ return {renderers:{planner:()=>studyPlannerHtml(getModel(),{storageNotice})},names:{planner:'What should you study first?'},descriptions:{planner:'Marks, topic patterns and your strengths in one study order. No account needed.'},modeHtml,beforeRender,evidenceHtml,helpHtml,methodologyHtml:()=>studyMethodologyHtml(getModel()),labTopicHtml:context=>context?labTopicHtml(context,getModel()):'',afterShellRender,handleClick,handleChange,handleKeyDown,getModel};
 }

@@ -39,3 +39,13 @@ body:is([data-route="planner"],[data-route="lab"],[data-route="evidence"]) .work
 .study-repeated-section h2{font-size:1.3rem;margin:0 0 .6rem}.study-repeated-section>p{font-size:.875rem;line-height:1.6;color:var(--secondary);max-width:80ch}.study-repeated-topics{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);padding:0 1rem}.study-repeated-topics summary{min-height:44px;display:list-item;align-content:center;padding:.75rem 0;cursor:pointer;color:var(--accent)}
 .study-repeat-list{list-style:none;padding:0;margin:0}.study-repeat-list>li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:1rem;padding:1rem 0;border-top:1px solid var(--border-soft);font-size:.875rem;line-height:1.6}.study-repeat-list>li>div{min-width:0}.study-repeat-list :is(strong,span,small){display:block;overflow-wrap:anywhere}.study-repeat-list strong{font-size:.95rem;color:var(--text);font-weight:550}.study-repeat-list span,.study-repeat-list small{color:var(--secondary)}.study-repeat-list .study-evidence-link{min-height:44px;margin:0;white-space:normal}
 @media(max-width:600px){.study-repeat-list>li{grid-template-columns:minmax(0,1fr);gap:.4rem}.study-repeated-topics{padding:0 .8rem}.study-topic-sort-control{align-items:flex-start;flex-direction:column}}
+
+.study-lab-topic-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin:0 0 1rem}
+.study-lab-topic-controls select{min-width:0;max-width:100%}
+.study-lab-topic-controls .button{min-height:44px}
+.study-lab-topic .panel-content{padding:1rem 1.5rem}
+.study-lab-topic p{margin:.65rem 0;color:var(--secondary)}
+.study-lab-topic summary{cursor:pointer;align-content:center}
+.study-lab-records{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.5rem 1rem;list-style:none;margin:.5rem 0;padding:0}
+.study-lab-records li{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;min-width:0}
+.study-lab-records span{font-size:.875rem;color:var(--secondary)}

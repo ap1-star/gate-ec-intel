@@ -17,15 +17,15 @@ test('every core subject exposes all topics, both ranks and actual year and rece
   assert(detail.includes('aria-label="Sort topics in '+row.subject+'"'));assert(detail.includes('role="status" aria-live="polite"'));
  }
  const communications=model.coreRows.find(row=>row.subject==='Communications'),first=communications.topics[0];assert.equal(first.topic,'Information Theory and Coding');assert.equal(first.marks,27);assert.equal(first.recentQuestionCount,8);assert.equal(first.recentPaperCount,3);assert.equal(first.totalRecentPapers,3);
- const snapshot=studySnapshotHtml(model);assert.equal((snapshot.match(/<details class="study-topics snapshot-topics"/g)||[]).length,model.coreRows.length);assert(snapshot.includes(studyPercent(first.subjectShare)+' of this subject'));assert(!snapshot.includes('Inspect topic questions'),'native static topic details do not promise a JavaScript-only filter action');assert(!snapshot.includes('data-study-topic-sort aria-label'),'no inactive sorting control is shown without JavaScript');assert.equal((snapshot.match(/data-study-topic=/g)||[]).length,model.coreRows.reduce((count,row)=>count+row.topics.length,0));
+ const snapshot=studySnapshotHtml(model);assert.equal((snapshot.match(/<details class="study-topics snapshot-topics"/g)||[]).length,model.coreRows.length);assert(snapshot.includes(studyPercent(first.subjectShare)+' of this subject'));assert(!snapshot.includes('See questions'),'native static topic details do not promise a JavaScript-only filter action');assert(!snapshot.includes('data-study-topic-sort aria-label'),'no inactive sorting control is shown without JavaScript');assert.equal((snapshot.match(/data-study-topic=/g)||[]).length,model.coreRows.reduce((count,row)=>count+row.topics.length,0));
 });
 
 test('all displayed topic evidence links reproduce the exact real question cohort',()=>{
  const host=createResearchHost(),model=buildMarksStudyPriorities(host.run('R.questions'));
  for(const row of model.coreRows)for(const topic of row.topics){
   const href=studyTopicEvidenceHref(row.subject,topic,model),params=new URLSearchParams(href.split('?')[1]);
-  assert(href.startsWith('#questions?'));assert.equal(params.get('subject'),row.subject);assert.equal(params.get('topic'),topic.topic);assert.equal(params.get('from'),'2019');assert.equal(params.get('to'),'2026');assert.equal(params.get('quality'),'all');assert.equal(params.get('studyEvidence'),'1');
-  host.render('questions',Object.fromEntries(params));assert.equal(host.run('selectedQuestionRows().length'),topic.questionCount,row.subject+' / '+topic.topic);assert.equal(host.run('selectedQuestionRows().reduce((sum,q)=>sum+q.marks,0)'),topic.marks);assert(host.run('selectedQuestionRows()').every(q=>q.subject===row.subject&&q.topic_family===topic.topic));
+  assert(href.startsWith('#lab?'));assert.equal(params.get('subject'),row.subject);assert.equal(params.get('topic'),topic.topic);assert.equal(params.get('from'),'2019');assert.equal(params.get('to'),'2026');assert.equal(params.get('quality'),'all');assert.equal(params.get('studyEvidence'),'1');
+  const html=host.render('lab',Object.fromEntries(params));assert.equal(host.run('labTopic.rows.length'),topic.questionCount,row.subject+' / '+topic.topic);assert.equal(host.run('annual().reduce((sum,value)=>sum+value,0)'),topic.marks);assert(host.run('labTopic.rows').every(q=>q.subject===row.subject&&q.topic_family===topic.topic));assert(html.includes('Question wording data is not available here.'));assert.equal((html.match(/data-question=/g)||[]).length,topic.questionCount);
  }
 });
 
@@ -43,6 +43,6 @@ test('missing topics stay explicit, reviewed-topic fallbacks are escaped, and un
  const records=[{year:2025,subject:'Communications',marks:2},{year:2026,subject:'Communications',marks:1}],missing=buildMarksStudyPriorities(records),row=missing.coreRows[0];
  assert.equal(studyTopicsHtml(row,missing),'<p class="study-topics-unavailable">Topic data not available yet</p>');assert(studySnapshotHtml(missing).includes('Topic data not available yet'));
  const partial=buildMarksStudyPriorities([{...records[0],topic_family:'Coding'},records[1]]),detail=studyTopicsHtml(partial.coreRows[0],partial);assert(detail.includes('Topic data is missing for 1 question record (1 mark)'));assert(detail.includes('Shares still use the full subject total'));assert(detail.includes('of 2 observed years'));
- const raw=buildMarksStudyPriorities([{...records[0],topic:'<img src=x onerror=alert(1)>'}]),rawHtml=studyTopicsHtml(raw.coreRows[0],raw);assert(rawHtml.includes('&lt;img'));assert(!rawHtml.includes('<img'));assert(!rawHtml.includes('Inspect topic questions'),'a reviewed-topic fallback cannot use a misleading topic-family filter');
+ const raw=buildMarksStudyPriorities([{...records[0],topic:'<img src=x onerror=alert(1)>'}]),rawHtml=studyTopicsHtml(raw.coreRows[0],raw);assert(rawHtml.includes('&lt;img'));assert(!rawHtml.includes('<img'));assert(!rawHtml.includes('See questions'),'unidentified records do not get links');
  assert(studyPlannerHtml(raw).includes('Topic data not available yet')===false);
 });
