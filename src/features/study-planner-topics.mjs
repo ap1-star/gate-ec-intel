@@ -1,4 +1,5 @@
 import {studyNumber,studyPercent} from '../domains/study-presentation.mjs';
+import {mostRepeatedCoreTopics,REPEATED_TOPIC_MIN_YEARS} from '../domains/study-priorities.mjs';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const countLabel=(count,singular,plural=singular+'s')=>studyNumber(count)+' '+(count===1?singular:plural);
@@ -24,4 +25,11 @@ export function handleStudyTopicSort(event){
  for(const node of [...list.children].sort((a,b)=>Number(a.dataset[key])-Number(b.dataset[key])))list.appendChild(node);
  const status=root.querySelector('[data-study-topic-sort-status]');if(status)status.textContent='Ordered by '+(control.value==='years'?'years appeared':control.options?.[0]?.textContent?.toLowerCase()||'recorded share')+'.';
  return true;
+}
+
+/** A compact native disclosure, shared by the live and no-JavaScript views. */
+export function studyRepeatedTopicsHtml(model,{snapshot=false}={}){
+ const topics=mostRepeatedCoreTopics(model),marksBased=model.basis==='marks',unit=marksBased?'marks':'questions',titleId=snapshot?'snapshotRepeatedTitle':'studyRepeatedTitle';
+ const content=topics.length?'<details class="study-repeated-topics"><summary>Explore '+countLabel(topics.length,'recurring core topic')+'</summary><ol class="study-repeat-list">'+topics.map(topic=>'<li data-study-repeated-topic="'+escape(topic.topic)+'" data-study-repeated-subject="'+escape(topic.subject)+'"><div><strong>'+escape(topic.topic)+'</strong><span>'+escape(topic.subject)+'</span>'+(topic.granularity!=='topic_family'?'<small>'+escape(topic.granularityLabel)+'</small>':'')+'</div><div><span>'+topic.yearsAppeared+' of '+countLabel(topic.totalObservedYears,'observed year')+' · '+studyPercent(topic.yearCoveragePercent)+'</span><span>'+countLabel(marksBased?topic.marks:topic.questionCount,marksBased?'mark':'question')+' · '+studyPercent(topic.shareOfTotal)+' of all '+unit+'</span></div>'+(!snapshot&&topic.granularity==='topic_family'?'<a class="study-evidence-link" data-study-evidence href="'+escape(studyTopicEvidenceHref(topic.subject,topic,model))+'" aria-label="Inspect question records for '+escape(topic.topic)+' in '+escape(topic.subject)+'">Inspect topic questions</a>':'')+'</li>').join('')+'</ol></details>':'<p class="study-topics-unavailable">No tagged core topic meets the three-year threshold in this collection. Missing topic labels can limit coverage.</p>';
+ return '<section class="study-repeated-section" aria-labelledby="'+titleId+'"><h2 id="'+titleId+'">Most repeated concepts</h2><p>Core EC topics recorded in at least '+REPEATED_TOPIC_MIN_YEARS+' distinct observed years, ordered by years appeared, then recorded '+unit+'. Common sections stay separate. Past recurrence does not guarantee the next paper.</p>'+content+'</section>';
 }

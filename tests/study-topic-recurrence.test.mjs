@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {buildMarksStudyPriorities} from '../src/domains/study-priorities.mjs';
+import {buildMarksStudyPriorities,mostRepeatedCoreTopics} from '../src/domains/study-priorities.mjs';
 
 const context={window:{}};vm.createContext(context);vm.runInContext(readFileSync(new URL('../dist/research-data.js',import.meta.url),'utf8'),context);
 const corpus=context.window.RESEARCH.questions,near=(a,b)=>assert(Math.abs(a-b)<1e-10);
@@ -39,4 +39,13 @@ test('partial and absent topic labels retain honest coverage, granularity and id
 test('count fallback ranks recurrence by distinct years first and uses question counts for ties',()=>{
  const model=buildMarksStudyPriorities([{subject:'Networks',year:2020,marks:2,topic_family:'B'},{subject:'Networks',year:2020,topic_family:'B'},{subject:'Networks',year:2020,marks:1,topic_family:'A'},{subject:'Networks',year:2026,marks:1,topic_family:'C'}]),row=model.coreRows[0];
  assert.equal(model.basis,'question_count');assert.deepEqual(row.topics.map(topic=>topic.topic),['B','A','C']);assert.deepEqual(row.topics.map(topic=>topic.repeatRank),[1,2,3]);assert(row.topics.every(topic=>topic.marks===null&&topic.yearsAppeared===1));
+});
+
+test('most repeated core topics include exactly those present in at least three distinct years',()=>{
+ const model=buildMarksStudyPriorities(corpus);
+ const actual=mostRepeatedCoreTopics(model);
+ const expected=model.coreRows.flatMap(row=>row.topics.filter(topic=>new Set(corpus.filter(q=>q.subject===row.subject&&q.topic_family===topic.topic).map(q=>q.year)).size>=3).map(topic=>row.subject+'/'+topic.topic));
+ assert.deepEqual(actual.map(topic=>topic.subject+'/'+topic.topic).sort(),expected.sort());
+ assert.equal(actual.length,44);
+ assert(actual.every((topic,index)=>index===0||actual[index-1].yearsAppeared>=topic.yearsAppeared));
 });
