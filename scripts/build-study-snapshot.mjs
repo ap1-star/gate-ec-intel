@@ -1,3 +1,4 @@
+import {studyPrintHtml} from '../src/features/study-print.mjs';
 import {annualShareMaximum,studySparklineHtml} from '../src/features/study-sparkline.mjs';
 /** Public no-JavaScript snapshot, calculated from the identical canonical corpus. */
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
@@ -31,5 +32,5 @@ export async function buildStudySnapshot(root){
  await mkdir(resolve(root,'dist'),{recursive:true});
  await writeFile(resolve(root,'dist/study-priorities.csv'),marksStudyPrioritiesCsv(model),'utf8');
  await writeFile(resolve(root,'dist/study-priorities.json'),JSON.stringify(model),'utf8');
- return template.replaceAll('<!--STUDY_SNAPSHOT-->',studySnapshotHtml(model)+studyMethodologyHtml(model,{snapshot:true}));
+ return template.replaceAll('<!--STUDY_SNAPSHOT-->',studySnapshotHtml(model)+studyMethodologyHtml(model,{snapshot:true})+studyPrintHtml(model));
 }

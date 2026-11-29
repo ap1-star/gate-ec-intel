@@ -15,7 +15,7 @@ test('the single CSV action exports the exact current visible order, strengths a
   assert.equal(feature.handleClick({target,preventDefault(){prevented=true;}}),true);assert(prevented);assert.equal(downloads.length,1);assert.equal(downloads[0].filename,'gate-ec-study-priorities.csv');
   assert.equal((html.match(/data-study-download/g)||[]).length,1);const rows=parse(downloads[0].text),core=rows.filter(row=>row.group==='Core EC subjects');
   assert.deepEqual(core.map(row=>row.subject),model.coreRows.map(row=>row.subject));
-  for(const [index,row]of core.entries()){const visible=model.coreRows[index];assert.equal(+row.rank,visible.rank);assert.equal(+row.suggested_order,visible.suggestedOrder);assert.equal(+row.marks,visible.marks);assert.equal(+row.marks_share,visible.marksShare);assert.equal(+row.priority_score,visible.priorityScore);assert.equal(row.user_strength,visible.userStrength);}
-  assert(rows.filter(row=>row.group==='Common sections').every(row=>row.rank===''&&row.suggested_order===''&&row.priority_score===''));
+  for(const [index,row]of core.entries()){const visible=model.coreRows[index];assert.equal(+row.rank,visible.rank);assert.equal(+row.marks,visible.marks);assert.equal(+row.marks_share,visible.marksShare);assert.equal(+row.priority_score,visible.priorityScore);assert.equal(row.user_strength,visible.userStrength);}
+  assert(rows.filter(row=>row.group==='Common sections').every(row=>row.rank===''&&row.priority_score===''));
  });
 });

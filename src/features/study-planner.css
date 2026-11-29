@@ -49,3 +49,26 @@ body:is([data-route="planner"],[data-route="lab"],[data-route="evidence"]) .work
 .study-lab-records{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.5rem 1rem;list-style:none;margin:.5rem 0;padding:0}
 .study-lab-records li{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;min-width:0}
 .study-lab-records span{font-size:.875rem;color:var(--secondary)}
+
+.study-output-actions{display:flex;flex-wrap:wrap;gap:.625rem}
+.study-output-actions .button{min-height:44px;font-size:.9rem}
+@media(max-width:600px){.study-output-actions{width:100%}.study-output-actions .button{flex:1 1 100%;justify-content:center}}
+.study-print-sheet{display:none}
+@page study-priorities{margin:12mm}
+@media print{
+ body[data-route="planner"],html[data-starting] body{margin:0!important;background:#fff!important;color:#111!important;min-height:0!important}
+ body[data-route="planner"]::before,body[data-route="planner"]::after,html[data-starting] body::before,html[data-starting] body::after{display:none!important}
+ body[data-route="planner"] :is(.skip-link,#audienceModes,.page-top,.scope-bar,#researchContext,#toast),html[data-starting] :is(.skip-link,#startupState,.snapshot-noscript){display:none!important}
+ body[data-route="planner"] .app,body[data-route="planner"] #mainContent,body[data-route="planner"] #content,html[data-starting] #startupFallback{display:block!important;margin:0!important;padding:0!important;width:auto!important;max-width:none!important;min-height:0!important;overflow:visible!important;background:#fff!important}
+ body[data-route="planner"] .study-priorities>*:not(.study-print-sheet),html[data-starting] #startupFallback>*:not(.study-print-sheet){display:none!important}
+ body[data-route="planner"] .study-priorities{display:block!important}
+ body[data-route="planner"] .study-print-sheet,html[data-starting] #startupFallback .study-print-sheet{display:block!important;page:study-priorities;font:10pt/1.35 Arial,sans-serif;color:#111;max-width:none;background:#fff}
+ .study-print-sheet h1{font:700 19pt/1.2 Arial,sans-serif;margin:0 0 9pt}
+ .study-print-sheet h2{font:700 11pt/1.25 Arial,sans-serif;margin:11pt 0 4pt}
+ .study-print-sheet p{color:#111;margin:5pt 0}
+ .study-print-sheet table{border-collapse:collapse;width:100%;min-width:0;table-layout:auto;break-inside:avoid;color:#111;background:#fff}
+ .study-print-sheet :is(th,td){padding:5pt 6pt;border-bottom:1px solid #aaa;text-align:left;background:#fff;color:#111}
+ .study-print-sheet thead th{font-weight:700;border-bottom:1.25pt solid #333}
+ .study-print-sheet tbody th{font-weight:normal}
+ .study-print-sheet td{white-space:nowrap}
+}

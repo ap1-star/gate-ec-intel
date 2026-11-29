@@ -1,14 +1,13 @@
 /**
  * Export the same subject rows shown by the Planner, in their displayed order.
  * Shares and changes retain full numeric precision; shares use the 0–100 scale.
- * ranking_basis identifies allocated marks or the explicit whole-count fallback.
  * On fallback, marks/marks_share stay blank. A count-based priority score is the
  * documented planning heuristic, never an estimate of the missing marks.
- * Common/other sections retain observations but have no rank, score or order.
+ * Common/other sections keep their recorded data with blank rank and score.
  */
 import {applyStudyPreferences} from './study-personalization.mjs';
 
-export const STUDY_PRIORITY_CSV_COLUMNS=Object.freeze(['rank','subject','group','marks','marks_share','trend_pp_change','user_strength','priority_score','suggested_order','ranking_basis','question_count','question_share']);
+export const STUDY_PRIORITY_CSV_COLUMNS=Object.freeze(['rank','subject','group','marks','marks_share','trend_pp_change','user_strength','priority_score']);
 const finite=value=>typeof value==='number'&&Number.isFinite(value)?value:null;
 function cell(value){
  if(value===null||value===undefined)return '""';
@@ -22,7 +21,7 @@ export function marksStudyPrioritiesCsv(model){
  const current=model.preferences?model:applyStudyPreferences(model,{});
  const rows=[...current.coreRows,...current.commonRows,...current.otherRows].map(row=>{
   const core=row.groupKey==='core',marksBased=current.basis==='marks';
-  return [core?finite(row.rank):null,row.subject,row.group,marksBased?finite(row.marks):null,marksBased?finite(row.marksShare):null,finite(row.trendPp),row.userStrength,core?finite(row.priorityScore):null,core?finite(row.suggestedOrder):null,current.rankingBasis,finite(row.questionCount),finite(row.questionShare)];
+  return [core?finite(row.rank):null,row.subject,row.group,marksBased?finite(row.marks):null,marksBased?finite(row.marksShare):null,finite(row.trendPp),row.userStrength,core?finite(row.priorityScore):null];
  });
  return [STUDY_PRIORITY_CSV_COLUMNS,...rows].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
 }
