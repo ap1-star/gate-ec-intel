@@ -124,9 +124,9 @@ test('shell updates preserve unchanged DOM containers; filter/search setup retai
 const originalRouteIds = ['monitor', 'explorer', 'subjects', 'topics', 'lab', 'compare', 'scenarios', 'reports', 'audit', 'questions', 'difficulty', 'distributions', 'inference', 'responses', 'evidence'];
 test('catalogue uniquely covers every original research route plus real settings', () => {
   const activeIds = Array.from(routes.working).flatMap(entry => Array.from(entry.routes));
-  assert.equal(activeIds.length, 41);
+  assert.equal(activeIds.length, 42);
   assert.equal(new Set(activeIds).size, activeIds.length);
-  assert.ok([...originalRouteIds,'settings','recruitment','technical-exams','recruiters','recruitment-detail','recruitment-preferences','recruitment-saved','recruitment-notifications'].every(id=>activeIds.includes(id)));
+  assert.ok([...originalRouteIds,'home','settings','recruitment','technical-exams','recruiters','recruitment-detail','recruitment-preferences','recruitment-saved','recruitment-notifications'].every(id=>activeIds.includes(id)));
   for (const id of activeIds) {
     assert.equal(routes.resolve(id).status, 'available', id);
     assert.ok(routes.find(id));

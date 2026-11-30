@@ -119,3 +119,15 @@ body:has(.personal-auth-layout) .page-top #overline,body:has(.personal-auth-layo
 body:has(.personal-auth-layout) .page-top #title{font-size:20px;letter-spacing:-.4px}
 .personal-auth-layout{margin:12px auto 24px;min-height:calc(100dvh - 200px)}
 @media(max-width:800px){.personal-auth-layout{min-height:0;margin-top:10px}.personal-auth-intro>p{font-size:13px}}
+
+.prep-handoff{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem 1.25rem;min-width:0;padding:1rem 1.25rem;background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius)}
+.prep-handoff>div:first-child{flex:1 1 19rem;min-width:0}
+.prep-handoff strong{font-size:.95rem;font-weight:600;color:var(--text)}
+.prep-handoff p{margin:.25rem 0 0;font-size:.875rem;line-height:1.55;color:var(--secondary)}
+.prep-handoff-actions,.prep-inline-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .75rem;min-width:0}
+.prep-handoff-actions .button,.prep-inline-actions>a,.prep-table-link{display:inline-flex;align-items:center;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.prep-inline-actions>a.text-link,.prep-table-link{font-size:.875rem;color:var(--accent)}
+.prep-inline-actions>small{flex:0 0 100%}
+.study-topic-list .prep-inline-actions>a{margin:0}
+.pyq-detail-actions>a.button{min-height:44px;white-space:normal}
+@media(max-width:600px){.prep-handoff{padding:1rem}.prep-handoff-actions{width:100%}}

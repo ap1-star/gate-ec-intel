@@ -23,6 +23,8 @@ export interface CandidateProfile {
   readonly userId: UserId;
   readonly category: CandidateCategory;
   readonly targetYear: number;
+  readonly targetMarks: number | null;
+  readonly targetRank: number | null;
   readonly examDate: string | null;
   readonly dailyMinutes: number;
   readonly reminderPreference: "none" | "in_app" | "email";

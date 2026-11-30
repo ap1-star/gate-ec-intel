@@ -49,6 +49,8 @@ export interface HttpItems<T> { readonly items: readonly T[]; }
 export interface HttpProfile {
   readonly category: HttpCategory;
   readonly targetYear: number;
+  readonly targetMarks: number | null;
+  readonly targetRank: number | null;
   readonly examDate: HttpCalendarDate | null;
   readonly dailyMinutes: number;
   readonly reminderPreference: "none" | "in_app";
@@ -213,6 +215,12 @@ export interface HttpDashboard {
   readonly mocks: readonly HttpMockAttempt[];
   readonly estimates: readonly HttpSavedEstimate[];
   readonly notifications: readonly HttpNotification[];
+  readonly preparation: {
+    readonly asOfDate: HttpCalendarDate;
+    readonly upcomingTasks: readonly HttpStudyTask[];
+    readonly overdueTaskCount: number;
+    readonly syllabusProgress: { readonly completedTopics: number; readonly totalTopics: number; readonly basis: "historical_topic_families" } | null;
+  };
 }
 
 export interface HttpForumInput { readonly title: string; readonly body: string; readonly subject: string; readonly tags?: readonly string[]; }
@@ -289,7 +297,7 @@ export interface HttpEndpointMap {
   readonly "PATCH /api/mock-deadlines/:id": HttpEndpoint<HttpReminderPatch, HttpReminder, never, { readonly id: HttpId }>;
   readonly "GET /api/notifications": HttpEndpoint<void, HttpPage<HttpNotification>, HttpPageQuery>;
   readonly "PATCH /api/notifications/:id": HttpEndpoint<{ readonly read: true }, { readonly id: HttpId; readonly readAt: HttpInstant }, never, { readonly id: HttpId }>;
-  readonly "GET /api/dashboard": HttpEndpoint<void, HttpDashboard>;
+  readonly "GET /api/dashboard": HttpEndpoint<void, HttpDashboard, { readonly date?: HttpCalendarDate }>;
   readonly "GET /api/forum": HttpEndpoint<void, HttpCountedPage<HttpForumThread>, HttpForumQuery>;
   readonly "POST /api/forum": HttpEndpoint<HttpForumInput, HttpForumThread>;
   readonly "GET /api/forum/:id/replies": HttpEndpoint<void, HttpPage<HttpForumReply>, HttpPageQuery, { readonly id: HttpId }>;

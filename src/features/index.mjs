@@ -5,6 +5,7 @@ import {createRecruitmentFeature} from './recruitment.mjs';
 import {createAtlasFeature} from './atlas.mjs';
 import {createAtlasLoader} from '../domains/atlas/index.mjs';
 import {createStudyPlannerFeature} from './study-planner.mjs';
+import {createPreparationHomeFeature} from './preparation-home.mjs';
 const base=window.TerminalResearchBridge;
 let session={status:'loading',user:null,csrfToken:null,capabilities:{}};
 window.TerminalFeatureSession=session;
@@ -55,13 +56,15 @@ async function refreshSession(force=false){
 const bridge={...base,params,navigate,api,session:()=>session,refreshSession:()=>refreshSession(true),loadAtlas:createAtlasLoader()};
 const career=createCareerFeature(bridge),atlas=createAtlasFeature(bridge),personal=createPersonalFeature(bridge),pyq=createPyqFeature(bridge),recruitment=createRecruitmentFeature(bridge);
 const study=createStudyPlannerFeature(bridge);window.TerminalStudyView=study;
-features=[career,atlas,personal,pyq,recruitment,study];
+const preparation=createPreparationHomeFeature(bridge,personal);
+features=[career,atlas,personal,pyq,recruitment,study,preparation];
 for(const feature of features){
  const safeRenderers=Object.fromEntries(Object.entries(feature.renderers||{}).map(([id,renderer])=>[id,()=>{try{return renderer();}catch{return base.C.ErrorState({title:'This workspace could not be rendered',description:'Reload the workspace or return to public research. No missing records have been substituted.',actionHtml:'<a class="button" href="#monitor">Research overview</a>'});}}]));
  base.register({...feature,renderers:safeRenderers});
 }
 base.installQuestionFilter(rows=>pyq.filterRows(rows));base.decorateInspector(id=>pyq.decorateInspector(id));
 host={lastRoute:null,afterRender(route){
+ if(route!=='questions')pyq.leaveQuestions?.();
  for(const feature of features)if(feature.renderers?.[route])feature.afterRender?.(route);
  if(this.lastRoute===route)return;this.lastRoute=route;
  if(document.getElementById('inspector')?.open)document.getElementById('inspector').close();
@@ -83,7 +86,7 @@ window.addEventListener('click',event=>{
  if(event.target.closest('[data-diff-drill],[data-diff-topic],[data-diff-topic-year],[data-topic-family],#openBrushed,#openTopicQuestions'))pyq.resetFilters();
 },true);
 function closeHandledCareerChart(event,handled){if(handled&&event.target.closest?.('#chartDialog'))document.getElementById('chartDialog')?.close();}
-document.addEventListener('click',event=>{study.handleClick(event);const handled=career.handleClick?.(event);closeHandledCareerChart(event,handled);run(handled);run(atlas.handleClick?.(event));run(personal.handleClick?.(event));run(recruitment.handleClick?.(event));});
+document.addEventListener('click',event=>{study.handleClick(event);const handled=career.handleClick?.(event);closeHandledCareerChart(event,handled);run(handled);run(atlas.handleClick?.(event));run(personal.handleClick?.(event));run(recruitment.handleClick?.(event));run(preparation.handleClick(event));});
 document.addEventListener('change',event=>{study.handleChange?.(event);career.handleChange?.(event);atlas.handleChange?.(event);personal.handleChange?.(event);recruitment.handleChange?.(event);});
 document.addEventListener('input',event=>{career.handleInput?.(event);atlas.handleInput?.(event);recruitment.handleInput?.(event);});
 document.addEventListener('keydown',event=>{study.handleKeyDown(event);closeHandledCareerChart(event,career.handleKeyDown?.(event));atlas.handleKeyDown?.(event);});

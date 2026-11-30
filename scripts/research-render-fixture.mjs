@@ -10,6 +10,7 @@ import {createPyqFeature} from '../src/features/pyq.mjs';
 import {createRecruitmentFeature} from '../src/features/recruitment.mjs';
 import {createAtlasFeature} from '../src/features/atlas.mjs';
 import {createStudyPlannerFeature} from '../src/features/study-planner.mjs';
+import {createPreparationHomeFeature} from '../src/features/preparation-home.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 export const PART2_CHECKPOINT='39140840451e516513c1edfa4110522fa7667991';
 const baselineManifest=JSON.parse(readFileSync(new URL('../vendor/aurora-baseline-manifest.json',import.meta.url),'utf8'));
@@ -61,7 +62,7 @@ export function createResearchHost({theme='obsidian',baseline=false,features=tru
   try{return fn();}finally{for(const [key,descriptor]of previous)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}
  }
  let modules=[];
- if(features&&!baseline){const study=createStudyPlannerFeature(bridge);for(const [key,value]of Object.entries(study))if(typeof value==='function')study[key]=(...args)=>inBrowserGlobals(()=>value(...args));modules=[createCareerFeature(bridge),createPersonalFeature(bridge),createPyqFeature(bridge),createRecruitmentFeature(bridge),createAtlasFeature(bridge),study];window.TerminalStudyView=study;for(const feature of modules)base.register(feature);base.installQuestionFilter(rows=>modules[2].filterRows(rows));}
+ if(features&&!baseline){const study=createStudyPlannerFeature(bridge),personal=createPersonalFeature(bridge);for(const [key,value]of Object.entries(study))if(typeof value==='function')study[key]=(...args)=>inBrowserGlobals(()=>value(...args));modules=[createCareerFeature(bridge),personal,createPyqFeature(bridge),createRecruitmentFeature(bridge),createAtlasFeature(bridge),study,createPreparationHomeFeature(bridge,personal)];window.TerminalStudyView=study;for(const feature of modules)base.register(feature);base.installQuestionFilter(rows=>modules[2].filterRows(rows));}
  function render(route='monitor',params={}){context.location.hash='#'+route+(Object.keys(params).length?'?'+new URLSearchParams(params):'');run('render()');return element('#content').innerHTML;}
  function markup(){
   let content=element('#content').innerHTML;

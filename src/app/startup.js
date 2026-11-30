@@ -1,10 +1,8 @@
 /* No network data or backend configuration is needed for the public first answer. */
 (()=>{
- const key='gate-primary-view',root=document.documentElement;
+ const root=document.documentElement;
  if(!location.hash||location.hash==='#'){
-  let preference='planner';
-  try{const saved=window.localStorage.getItem(key);if(saved==='planner'||saved==='lab')preference=saved;}catch{}
-  try{history.replaceState(null,'','#'+preference);}catch{location.hash=preference;}
+  try{history.replaceState(null,'','#home');}catch{location.hash='home';}
  }
  const startup=document.getElementById('startupState'),fallback=document.getElementById('startupFallback');
  const loading=document.getElementById('startupSkeleton'),error=document.getElementById('startupError');

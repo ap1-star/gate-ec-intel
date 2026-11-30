@@ -84,21 +84,32 @@ const ResearchUI = (() => {
   }
   function Sidebar() {
     const group=activeGroup(),activeSection=routeCatalog.sectionFor(view)?.id;
+    const session=window.TerminalFeatureSession,authenticated=session?.status==='authenticated';
     if(state.navActiveSection!==activeSection){state.navActiveSection=activeSection;state.navClosedActive=null;}
-    const row=item=>'<a href="#'+item.id+'" class="'+(group.id===item.id?'selected':'')+'" '+(group.id===item.id?'aria-current="page"':'')+' title="'+E(item.label)+'"><span>'+E(item.label)+'</span>'+(group.id===item.id?'<i class="nav-active-dot" aria-hidden="true"></i>':'')+'</a>';
-    const sections=routeCatalog.visibleGroups(window.TerminalFeatureSession?.user?.isOwner===true).map(section=>{
+    const row=(item,landing)=>{
+      const current=group.id===item.id&&view!==landing;
+      return '<a href="#'+item.id+'" class="'+(current?'selected':'')+'" '+(current?'aria-current="page"':'')+' title="'+E(item.label)+'"><span>'+E(item.label)+'</span>'+(current?'<i class="nav-active-dot" aria-hidden="true"></i>':'')+'</a>';
+    };
+    const sections=routeCatalog.visibleGroups(authenticated&&session.user?.isOwner===true).map(section=>{
       const active=section.id===activeSection,open=state.navOpen.includes(section.id)||(active&&state.navClosedActive!==section.id);
-      return '<details class="nav-workspace-group'+(active?' is-current':'')+'" data-nav-section="'+section.id+'" '+(open?'open':'')+'><summary data-ui-action="nav-section" aria-controls="nav-children-'+section.id+'" title="'+E(section.label)+'">'+icon(section.icon)+'<span class="nav-workspace-label">'+E(section.label)+'</span><span class="nav-workspace-chevron" aria-hidden="true">'+icon('chevron-down')+'</span></summary><nav id="nav-children-'+section.id+'" class="primary-nav nav-workspace-children" aria-label="'+E(section.label)+' navigation">'+section.items.map(row).join('')+'</nav></details>';
+      const label=E(section.label),id=section.id;
+      const tools=section.items.filter(item=>item.id!=='home'&&(item.access==='public'||authenticated||item.routes.includes(view)));
+      const landing='<a class="nav-workspace-link" href="#'+section.landing+'" aria-label="'+label+'" title="'+label+'"'+(view===section.landing?' aria-current="page"':'')+'>'+icon(section.icon)+'<span class="nav-workspace-label">'+label+'</span></a>';
+      const disclosure='<details class="nav-workspace-disclosure" data-nav-section="'+id+'"'+(open?' open':'')+'><summary id="nav-toggle-'+id+'" data-ui-action="nav-section" aria-controls="nav-children-'+id+'" aria-label="'+label+' tools" title="'+label+' tools">'+icon('chevron-down')+'</summary><nav id="nav-children-'+id+'" class="primary-nav nav-workspace-children" aria-label="'+label+' tools">'+tools.map(item=>row(item,section.landing)).join('')+'</nav></details>';
+      return '<div class="nav-workspace-group'+(active?' is-current':'')+'">'+landing+disclosure+'</div>';
     }).join('');
-    return C.AppSidebar({brandHtml:'<a href="#monitor" class="brand" aria-label="GATE EC overview"><span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M6 27L17 7L29 27M11 19H24M23 11L29 7"/></svg></span><span class="brand-label">GATE EC<small>Research Terminal</small></span></a><button class="icon-button sidebar-toggle" data-ui-action="collapse" aria-label="'+(state.collapsed?'Expand':'Collapse')+' sidebar" aria-expanded="'+!state.collapsed+'">'+icon(state.collapsed?'panel-left-open':'panel-left-close')+'</button><button class="icon-button mobile-nav-close" data-ui-action="mobile-close" aria-label="Close navigation">'+icon('x')+'</button>',navigationHtml:'<span class="nav-workspace-caption">Workspaces</span>'+sections,footerHtml:'<div class="dataset-card"><span class="dataset-overline"><i class="status-dot"></i> Research edition</span><strong>EC / 2019–2026</strong><span class="sidebar-data-note">520 questions. Traceable evidence.</span><a href="#evidence">Methods & source notes '+icon('arrow-up-right')+'</a></div>'});
+    return C.AppSidebar({brandHtml:'<a href="#home" class="brand" aria-label="GATE EC home"><span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M6 27L17 7L29 27M11 19H24M23 11L29 7"/></svg></span><span class="brand-label">GATE EC<small>Research Terminal</small></span></a><button class="icon-button sidebar-toggle" data-ui-action="collapse" aria-label="'+(state.collapsed?'Expand':'Collapse')+' sidebar" aria-expanded="'+!state.collapsed+'">'+icon(state.collapsed?'panel-left-open':'panel-left-close')+'</button><button class="icon-button mobile-nav-close" data-ui-action="mobile-close" aria-label="Close navigation">'+icon('x')+'</button>',navigationHtml:'<nav aria-label="Main navigation">'+sections+'</nav>',footerHtml:'<div class="dataset-card"><span class="dataset-overline"><i class="status-dot"></i> Research edition</span><strong>EC / 2019–2026</strong><span class="sidebar-data-note">520 questions. Traceable evidence.</span><a href="#evidence">Methods & source notes '+icon('arrow-up-right')+'</a></div>'});
   }
   function SourceBadge(label,type='circle-check') {return C.SourceBadge({label,iconName:type});}
   function WorkspaceHeader() {
     const group=activeGroup(),exportable=routeCatalog.canExport(view,!!responseData);
+    const section=routeCatalog.sectionFor(view),sectionLabel=section?.label||group.label;
+    const currentLabel=group.routes.length>1?(names[view]||group.label):group.label;
     const featureSession=window.TerminalFeatureSession;
     const signedIn=featureSession?.status==='authenticated',accountLabel=signedIn?(featureSession.user.displayName||'My workspace'):'Sign in';
-    const accountLink=featureSession?'<a class="workspace-account" href="#dashboard" title="'+(signedIn?'Your account workspace':'Sign in or create an account')+'" aria-label="'+E(signedIn?'Open your workspace: '+accountLabel:'Sign in or create an account')+'">'+icon(signedIn?'layout-dashboard':'arrow-right')+'<span>'+E(accountLabel)+'</span></a>':'';
-    return C.WorkspaceHeader({startHtml:'<button class="icon-button mobile-menu" data-ui-action="mobile-nav" aria-label="Open navigation" aria-controls="appSidebar" aria-expanded="false">'+icon('menu')+'</button><div class="breadcrumbs"><span>'+E(group.label)+'</span>'+(group.routes.length>1?icon('chevron-right')+'<span class="current">'+E(names[view])+'</span>':'')+'</div>',actionsHtml:'<button class="search-trigger" data-ui-action="search" aria-label="Search research tools and questions">'+icon('search')+'<span>Search workspace</span><kbd>Ctrl K</kbd></button><span class="toolbar-dataset" title="Dataset '+E(R.version)+' · 520 records · eight papers"><i></i>EC corpus<span class="dataset-version">2019–26</span></span><span class="toolbar-divider"></span>'+appearanceShortcut(icon)+(exportable?'<div class="menu-anchor"><button class="button toolbar-export" data-ui-action="export-menu" aria-expanded="'+state.exportOpen+'">'+icon('download')+'<span>Export</span>'+icon('chevron-down')+'</button>'+(state.exportOpen?'<div class="popover-menu"><button data-ui-action="export-view">'+icon('download')+'Export current view</button><a href="#reports">'+icon('file-text')+'Reports & print</a></div>':'')+'</div>':'')+'<div class="menu-anchor"><button class="icon-button" data-ui-action="settings" aria-label="Workspace settings" aria-expanded="'+state.settingsOpen+'">'+icon('sliders-horizontal')+'</button>'+(state.settingsOpen?'<div class="popover-menu settings-menu"><span class="menu-label">Workspace</span><a href="#settings">'+icon('sliders-horizontal')+'Workspace preferences</a><button data-ui-action="context">'+icon('circle-help')+'Research context</button><button data-ui-action="save">'+icon('database')+'Save current view</button><button data-ui-action="restore">'+icon('rows-3')+'Restore saved view</button><button data-ui-action="share">'+icon('external-link')+'Copy scope link</button></div>':'')+'</div>'+accountLink});
+    const accountHref=!signedIn&&view==='home'?'#dashboard?return=home':'#dashboard';
+    const accountLink=featureSession?'<a class="workspace-account" href="'+accountHref+'" title="'+(signedIn?'Your account workspace':'Sign in or create an account')+'" aria-label="'+E(signedIn?'Open your workspace: '+accountLabel:'Sign in or create an account')+'">'+icon(signedIn?'layout-dashboard':'arrow-right')+'<span>'+E(accountLabel)+'</span></a>':'';
+    return C.WorkspaceHeader({startHtml:'<button class="icon-button mobile-menu" data-ui-action="mobile-nav" aria-label="Open navigation" aria-controls="appSidebar" aria-expanded="'+document.body.classList.contains('mobile-nav-open')+'">'+icon('menu')+'</button><div class="breadcrumbs"><span>'+E(sectionLabel)+'</span>'+(currentLabel!==sectionLabel?icon('chevron-right')+'<span class="current">'+E(currentLabel)+'</span>':'')+'</div>',actionsHtml:'<button class="search-trigger" data-ui-action="search" aria-label="Search research tools and questions">'+icon('search')+'<span>Search workspace</span><kbd>Ctrl K</kbd></button><span class="toolbar-dataset" title="Dataset '+E(R.version)+' · 520 records · eight papers"><i></i>EC corpus<span class="dataset-version">2019–26</span></span><span class="toolbar-divider"></span>'+appearanceShortcut(icon)+(exportable?'<div class="menu-anchor"><button class="button toolbar-export" data-ui-action="export-menu" aria-expanded="'+state.exportOpen+'">'+icon('download')+'<span>Export</span>'+icon('chevron-down')+'</button>'+(state.exportOpen?'<div class="popover-menu"><button data-ui-action="export-view">'+icon('download')+'Export current view</button><a href="#reports">'+icon('file-text')+'Reports & print</a></div>':'')+'</div>':'')+'<div class="menu-anchor"><button class="icon-button" data-ui-action="settings" aria-label="Workspace settings" aria-expanded="'+state.settingsOpen+'">'+icon('sliders-horizontal')+'</button>'+(state.settingsOpen?'<div class="popover-menu settings-menu"><span class="menu-label">Workspace</span><a href="#settings">'+icon('sliders-horizontal')+'Workspace preferences</a><button data-ui-action="context">'+icon('circle-help')+'Research context</button><button data-ui-action="save">'+icon('database')+'Save current view</button><button data-ui-action="restore">'+icon('rows-3')+'Restore saved view</button><button data-ui-action="share">'+icon('external-link')+'Copy scope link</button></div>':'')+'</div>'+accountLink});
   }
   function SegmentedControl(items,selected,attribute) {return C.SegmentedControl({items,selected,attribute});}
   function MetricCard(label,value,detail,kind='') {return C.StatCard({label,valueHtml:String(value),detailHtml:detail,variant:kind});}
@@ -225,12 +236,14 @@ function restoreWorkspaceFocus(token){
  if(target){target.focus({preventScroll:true});if(Number.isInteger(token.selection)&&target.setSelectionRange&&target.type!=='number')try{target.setSelectionRange(token.selection,token.selection)}catch{}}
 }
 function setMobileNavigation(open){
+ const returnFocus=!open&&document.body.classList.contains('mobile-nav-open')&&document.activeElement?.closest?.('body>aside');
  document.body.classList.toggle('mobile-nav-open',open);
  const toggle=document.querySelector('[data-ui-action="mobile-nav"]');
  toggle?.setAttribute('aria-expanded',String(open));
  if(open)document.querySelector('.mobile-nav-close')?.focus();
- else if(toggle&&document.activeElement?.closest?.('body>aside'))toggle.focus();
+ else if(returnFocus)toggle?.focus();
 }
+window.matchMedia?.('(max-width: 800px)')?.addEventListener?.('change',event=>{if(!event.matches)setMobileNavigation(false);});
 
 routeFunctions.monitor = () => ui.Overview();
 routeFunctions.subjects = () => subjects();
@@ -334,24 +347,25 @@ function updateContext() {
 render = function() {
   const focusToken=captureWorkspaceFocus();
   const previousRoute=ui.state.renderedRoute;
-  const requested=location.hash.slice(1).split('?')[0]||'planner';
+  const requested=location.hash.slice(1).split('?')[0]||'home';
   const resolved=routeCatalog.resolve(requested);
   view=resolved.status==='available'&&routeFunctions[resolved.id]?resolved.id:'unavailable';
   const studyView=window.TerminalStudyView;studyView?.beforeRender(view);
   labTopic=labTopicContext();
   ui.state.requested=resolved;
-  document.body.className='ui-ready research-app'+(ui.state.collapsed?' sidebar-collapsed':'')+(contextVisible?' context-open':'');
+  const mobileOpen=previousRoute===view&&document.body.classList.contains('mobile-nav-open');
+  document.body.className='ui-ready research-app'+(ui.state.collapsed?' sidebar-collapsed':'')+(contextVisible?' context-open':'')+(mobileOpen?' mobile-nav-open':'');
   document.body.dataset.route=view;
   document.title=ui.names[view]+' · GATE EC';
   ui.AppShell();
-  const modeHost=document.getElementById('audienceModes'),showModes=routeCatalog.sectionFor(view)?.id==='research'||view==='evidence';
+  const modeHost=document.getElementById('audienceModes'),showModes=routeCatalog.sectionFor(view)?.id==='research'||['planner','questions','topics','evidence'].includes(view);
   if(modeHost){modeHost.hidden=!showModes;modeHost.innerHTML=studyView?.modeHtml(view)||'';}
   const contentPanel=document.getElementById('content');
   if(showModes&&studyView){contentPanel.setAttribute('role','tabpanel');contentPanel.setAttribute('aria-labelledby',view==='planner'?'studyPlannerTab':'researchLabTab');}else{contentPanel.removeAttribute('role');contentPanel.removeAttribute('aria-labelledby');}
   if(!['monitor','explorer','subjects','topics','questions','lab','distributions','inference','responses','compare','difficulty','scenarios','audit','reports','evidence'].includes(view))document.querySelectorAll('[data-ui-action="save"],[data-ui-action="share"]').forEach(button=>button.hidden=true);
   document.querySelector('.page-top>div:first-child').innerHTML=C.PageHeader({title:ui.names[view],description:ui.descriptions[view],eyebrow:view==='monitor'?'GATE EC / Historical intelligence':ui.activeGroup().label});
   document.querySelector('.page-actions').hidden=true;
-  document.querySelector('.scope-bar').hidden=view.startsWith('recruitment')||['opportunities','placements','companies','gate-reports','psu-evidence','bits-offers','career-sources','technical-exams','recruiters','inference','responses','evidence','settings','unavailable','rank','admissions','institutes','psu','dashboard','profile','planner','study-plan','mocks','reminders','forum','admin'].includes(view);
+  document.querySelector('.scope-bar').hidden=view.startsWith('recruitment')||['home','opportunities','placements','companies','gate-reports','psu-evidence','bits-offers','career-sources','technical-exams','recruiters','inference','responses','evidence','settings','unavailable','rank','admissions','institutes','psu','dashboard','profile','planner','study-plan','mocks','reminders','forum','admin'].includes(view);
   $('#content').innerHTML=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?(studyView?.labTopicHtml?.(labTopic)||'')+(studyView?.helpHtml(view)||''):'')+(view==='evidence'?studyView?.methodologyHtml()||'':'')+ui.secondaryNavigation()+routeFunctions[view]();
   updateContext();
   hydratePanels();
@@ -408,15 +422,9 @@ document.addEventListener('click',event=>{
       case 'nav-section':{
         const section=action.closest('[data-nav-section]');if(!section)break;
         const id=section.dataset.navSection,expanding=!section.open;
-        if(ui.state.collapsed&&!document.body.classList.contains('mobile-nav-open')){
-          event.preventDefault();ui.state.collapsed=false;safeSave('gate-ui-collapsed',false);
-          if(id===ui.state.navActiveSection)ui.state.navClosedActive=null;if(!ui.state.navOpen.includes(id))ui.state.navOpen.push(id);
-          rememberNavigationSections(ui.state.navOpen);render();focusAfterRender('[data-nav-section="'+id+'"]>summary');
-        }else{
-          if(id===ui.state.navActiveSection)ui.state.navClosedActive=expanding?null:id;
-          ui.state.navOpen=expanding?[...new Set([...ui.state.navOpen,id])]:ui.state.navOpen.filter(value=>value!==id);
-          rememberNavigationSections(ui.state.navOpen);
-        }
+        if(id===ui.state.navActiveSection)ui.state.navClosedActive=expanding?null:id;
+        ui.state.navOpen=expanding?[...new Set([...ui.state.navOpen,id])]:ui.state.navOpen.filter(value=>value!==id);
+        rememberNavigationSections(ui.state.navOpen);
       }break;
       case 'mobile-nav':
         setMobileNavigation(!document.body.classList.contains('mobile-nav-open'));break;

@@ -10,12 +10,15 @@ const ok=(data,status=200,headers)=>json({status:'ok',data},status,headers);
 const credentialResponse=(result,status=200)=>{const response=ok(result.data,status,{'set-cookie':result.cookie});if(result.preferenceCookie)response.headers.append('set-cookie',result.preferenceCookie);return response;};
 const changes=result=>Number(result?.meta?.changes||0);
 const utc=(now)=>new Date(now).toISOString();
+const gateCalendar=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'});
+const topicKey=(subject,topic)=>JSON.stringify([subject,topic]);
 const isLoopback=host=>['localhost','127.0.0.1','[::1]'].includes(host);
 const safeDisplay=(value)=>{try{return text(value,'Display name',{max:80})}catch{return 'Candidate'}};
 export function createApi(options={}){
  const limits=new Map();
  const credentialLimits=new Map();
  const questionIds=new Set(options.questionIds||[]),paperIds=new Set(options.paperIds||[]),subjects=new Set(options.subjects||[]);
+ const historicalTopics=new Set(Object.entries(options.topicsBySubject||{}).flatMap(([subject,topics])=>topics.map(topic=>topicKey(subject,topic))));
  function limit(key,max,windowMs,now){const current=limits.get(key);if(!current||now-current.start>=windowMs){limits.set(key,{start:now,n:1});return;}if(++current.n>max)fail(429,'rate_limited','Too many requests. Please try again later.');if(limits.size>10000)for(const [k,v] of limits)if(now-v.start>windowMs)limits.delete(k);}
  function limitCredentials(key,max,windowMs,now){
   for(const [storedKey,bucket] of credentialLimits)if(now>=bucket.expiresAt)credentialLimits.delete(storedKey);
@@ -64,7 +67,7 @@ export function createApi(options={}){
  function caps(db,mode,session,env,credentialAuth=options.credentialAuth){return {database:!!db,devAuth:!!db&&mode==='development'&&!!options.localAuth,credentialAuth:!!db&&['credentials','sites_credentials'].includes(mode)&&!!credentialAuth,platformAuth:['sites','sites_credentials'].includes(mode),owner:!!session?.user?.isOwner,scheduler:!!db&&!!(options.schedulerActive||env.SCHEDULER_ACTIVE==='true')};}
  async function ensureUser(db,session,now){await run(db,'INSERT OR IGNORE INTO users(id,display_name,created_at,last_seen_at) VALUES(?,?,?,?)',session.user.id,session.user.displayName,utc(now),utc(now));await run(db,'UPDATE users SET last_seen_at=? WHERE id=?',utc(now),session.user.id);const stored=await first(db,'SELECT display_name FROM users WHERE id=?',session.user.id);session.user.displayName=stored.display_name;}
  const audit=(db,userId,feature,now)=>run(db,'INSERT INTO activity_events(id,user_id,feature,created_at) VALUES(?,?,?,?)',id(),userId,feature,utc(now));
- async function profile(db,userId,now){await run(db,'INSERT OR IGNORE INTO profiles(user_id,category,target_year,exam_date,daily_minutes,reminder_preference,updated_at) VALUES(?,?,?,?,?,?,?)',userId,'GEN',new Date(now).getUTCFullYear()+1,null,120,'none',utc(now));const p=await first(db,'SELECT p.*,u.display_name FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=?',userId);return {category:p.category,targetYear:p.target_year,examDate:p.exam_date,dailyMinutes:p.daily_minutes,reminderPreference:p.reminder_preference,displayName:p.display_name,updatedAt:p.updated_at};}
+ async function profile(db,userId,now){await run(db,'INSERT OR IGNORE INTO profiles(user_id,category,target_year,exam_date,daily_minutes,reminder_preference,updated_at) VALUES(?,?,?,?,?,?,?)',userId,'GEN',new Date(now).getUTCFullYear()+1,null,120,'none',utc(now));const p=await first(db,'SELECT p.*,u.display_name FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=?',userId);return {category:p.category,targetYear:p.target_year,targetMarks:p.target_marks??null,targetRank:p.target_rank??null,examDate:p.exam_date,dailyMinutes:p.daily_minutes,reminderPreference:p.reminder_preference,displayName:p.display_name,updatedAt:p.updated_at};}
  const task=row=>({id:row.id,planId:row.plan_id,date:row.planned_date,subject:row.subject,topic:row.topic,minutes:row.minutes,completed:!!row.completed,createdAt:row.created_at});
  const plan=row=>({id:row.id,title:row.title,mode:row.mode,startDate:row.start_date,endDate:row.end_date,dailyMinutes:row.daily_minutes,createdAt:row.created_at});
  const mock=row=>({id:row.id,title:row.title,takenAt:row.taken_at,score:row.score,total:row.total,durationMinutes:row.duration_minutes,subjectScores:parseJson(row.subject_scores_json,{}),correct:row.correct_count,incorrect:row.incorrect_count,unattempted:row.unattempted_count,topicNotes:parseJson(row.topic_notes_json,[]),provenance:'candidate_entered',createdAt:row.created_at});
@@ -158,15 +161,20 @@ export function createApi(options={}){
    if(path==='/api/profile'){
     if(request.method==='GET')return ok(await profile(db,userId,now));
     if(request.method==='PATCH'){
-     const input=await bodyJson(request);await profile(db,userId,now);
-     const current=await profile(db,userId,now),next={...current};
+     const input=await bodyJson(request),next={};
      if(input.category!==undefined)next.category=choice(input.category,CATEGORIES,'Category');
-     if(input.targetYear!==undefined)next.targetYear=number(input.targetYear,'Target year',{min:2020,max:2040,integer:true});
-     if(input.examDate!==undefined)next.examDate=input.examDate===null?null:calendarDate(input.examDate,'Exam date');
-     if(input.dailyMinutes!==undefined)next.dailyMinutes=number(input.dailyMinutes,'Daily minutes',{min:1,max:1440,integer:true});
-     if(input.reminderPreference!==undefined)next.reminderPreference=choice(input.reminderPreference,['none','in_app'],'Reminder preference');
-     if(input.displayName!==undefined)next.displayName=text(input.displayName,'Display name',{max:80});
-     await db.batch([db.prepare('UPDATE profiles SET category=?,target_year=?,exam_date=?,daily_minutes=?,reminder_preference=?,updated_at=? WHERE user_id=?').bind(next.category,next.targetYear,next.examDate,next.dailyMinutes,next.reminderPreference,utc(now),userId),db.prepare('UPDATE users SET display_name=? WHERE id=?').bind(next.displayName,userId)]);await audit(db,userId,'profile',now);return ok(await profile(db,userId,now));
+     if(input.targetYear!==undefined)next.target_year=number(input.targetYear,'Target year',{min:2020,max:2040,integer:true});
+     if(input.targetMarks!==undefined)next.target_marks=input.targetMarks===null?null:number(input.targetMarks,'Target marks',{min:0,max:100});
+     if(input.targetRank!==undefined)next.target_rank=input.targetRank===null?null:number(input.targetRank,'Target rank',{min:1,max:1e9,integer:true});
+     if(input.examDate!==undefined)next.exam_date=input.examDate===null?null:calendarDate(input.examDate,'Exam date');
+     if(input.dailyMinutes!==undefined)next.daily_minutes=number(input.dailyMinutes,'Daily minutes',{min:1,max:1440,integer:true});
+     if(input.reminderPreference!==undefined)next.reminder_preference=choice(input.reminderPreference,['none','in_app'],'Reminder preference');
+     const displayName=input.displayName===undefined?undefined:text(input.displayName,'Display name',{max:80});
+     await profile(db,userId,now);
+     next.updated_at=utc(now);
+     const settings=db.prepare('UPDATE profiles SET '+Object.keys(next).map(column=>column+'=?').join(',')+' WHERE user_id=?').bind(...Object.values(next),userId);
+     await db.batch(displayName===undefined?[settings]:[settings,db.prepare('UPDATE users SET display_name=? WHERE id=?').bind(displayName,userId)]);
+     await audit(db,userId,'profile',now);return ok(await profile(db,userId,now));
     }
    }
    if(path==='/api/collections'){
@@ -252,9 +260,18 @@ export function createApi(options={}){
    const notificationMatch=path.match(/^\/api\/notifications\/([^/]+)$/);
    if(notificationMatch&&request.method==='PATCH'){const input=await bodyJson(request);if(input.read!==true)fail(400,'invalid_input','Only a read acknowledgement is supported.');const result=await run(db,'UPDATE notifications SET read_at=? WHERE id=? AND user_id=?',utc(now),notificationMatch[1],userId);if(!changes(result))fail(404,'not_found','Notification not found.');return ok({id:notificationMatch[1],readAt:utc(now)});}
    if(path==='/api/dashboard'&&request.method==='GET'){
+    const dateValue=url.searchParams.get('date'),asOfDate=dateValue===null?gateCalendar.format(now):calendarDate(dateValue,'Dashboard date');
     const p=await profile(db,userId,now),count=async(sql,...args)=>(await first(db,sql,...args)).n;
     const counts={tasks:await count('SELECT COUNT(*) AS n FROM study_tasks WHERE user_id=?',userId),completedTasks:await count('SELECT COUNT(*) AS n FROM study_tasks WHERE user_id=? AND completed=1',userId),mocks:await count('SELECT COUNT(*) AS n FROM mock_attempts WHERE user_id=?',userId),bookmarks:await count('SELECT COUNT(*) AS n FROM bookmarks WHERE user_id=?',userId),estimates:await count('SELECT COUNT(*) AS n FROM estimates WHERE user_id=?',userId),reminders:await count('SELECT COUNT(*) AS n FROM reminders WHERE user_id=? AND enabled=1',userId),unreadNotifications:await count('SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND read_at IS NULL',userId)};
-    return ok({profile:p,counts,tasks:(await all(db,'SELECT * FROM study_tasks WHERE user_id=? AND completed=0 ORDER BY planned_date,id LIMIT 8',userId)).map(task),mocks:(await all(db,'SELECT * FROM mock_attempts WHERE user_id=? ORDER BY taken_at DESC,id LIMIT 8',userId)).map(mock),estimates:(await all(db,'SELECT * FROM estimates WHERE user_id=? ORDER BY created_at DESC,id LIMIT 8',userId)).map(estimate),notifications:(await all(db,'SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC,id LIMIT 8',userId)).map(notification)});
+    const [upcoming,overdueTaskCount,completedTopics]=await Promise.all([
+     all(db,'SELECT * FROM study_tasks WHERE user_id=? AND completed=0 AND planned_date>=? ORDER BY planned_date,id LIMIT 8',userId,asOfDate),
+     count('SELECT COUNT(*) AS n FROM study_tasks WHERE user_id=? AND completed=0 AND planned_date<?',userId,asOfDate),
+     historicalTopics.size?all(db,'SELECT DISTINCT subject,topic FROM study_tasks WHERE user_id=? AND completed=1',userId):[]
+    ]);
+    // Each catalogue family is counted once even when several assignments were completed for it.
+    const syllabusProgress=historicalTopics.size?{completedTopics:completedTopics.filter(row=>historicalTopics.has(topicKey(row.subject,row.topic))).length,totalTopics:historicalTopics.size,basis:'historical_topic_families'}:null;
+    const preparation={asOfDate,upcomingTasks:upcoming.map(task),overdueTaskCount,syllabusProgress};
+    return ok({profile:p,counts,preparation,tasks:(await all(db,'SELECT * FROM study_tasks WHERE user_id=? AND completed=0 ORDER BY planned_date,id LIMIT 8',userId)).map(task),mocks:(await all(db,'SELECT * FROM mock_attempts WHERE user_id=? ORDER BY taken_at DESC,id LIMIT 8',userId)).map(mock),estimates:(await all(db,'SELECT * FROM estimates WHERE user_id=? ORDER BY created_at DESC,id LIMIT 8',userId)).map(estimate),notifications:(await all(db,'SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC,id LIMIT 8',userId)).map(notification)});
    }
    if(path==='/api/forum'){
     if(request.method==='GET')return ok(await forumRows(db,url,session));

@@ -17,7 +17,9 @@ export function reconcilePaperReferences(papers=catalogue.papers,references=dono
 export function filterQuestions(rows,filters={},bookmarkRows=[]){
  const keys=new Map(bookmarkRows.filter(item=>item.targetType==='question').map(item=>[item.targetId,item]));
  return rows.filter(q=>{
-  if(filters.topic&&q.topic_family!==filters.topic)return false;
+  if(filters.topic&&(filters.topicField==='reviewed_topic'
+   ? q.topic_family?.trim()||q.topic?.trim()!==filters.topic
+   : q.topic_family!==filters.topic))return false;
   if(filters.subtopic&&q.microtopic!==filters.subtopic)return false;
   if(filters.type&&q.type!==filters.type)return false;
   if(filters.marks&&q.marks!==Number(filters.marks))return false;

@@ -64,6 +64,13 @@
       "when": 1794787200008,
       "tag": "0009_recruitment_callback_reconciliation",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1794787200009,
+      "tag": "0010_preparation_goals",
+      "breakpoints": true
     }
   ]
 }

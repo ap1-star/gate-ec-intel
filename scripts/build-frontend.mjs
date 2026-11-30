@@ -17,7 +17,8 @@ await write('dist/foundation.js',foundation.join('\n\n'));
 await write('dist/interface.js',await read('src/ui/research-workspace.js'));
 await write('dist/interface.css',(await read('src/ui/workspace.css'))+'\n'+(await read('src/ui/tokens.css'))+'\n'+(await read('src/ui/part1.css')));
 await bundle({entryPoints:[resolve(root,'src/features/index.mjs')],outfile:resolve(root,'dist/features.js'),bundle:true,format:'iife',platform:'browser',target:'es2022',legalComments:'none',logLevel:'warning'});
-await write('dist/features.css',(await read('src/features/pyq.css'))+'\n'+(await read('src/features/career.css'))+'\n'+(await read('src/features/rank.css'))+'\n'+(await read('src/features/admissions.css'))+'\n'+(await read('src/features/personal.css'))+'\n'+(await read('src/features/shell.css'))+'\n'+(await read('src/features/recruitment.css'))+'\n'+(await read('src/features/atlas.css'))+'\n'+(await read('src/features/study-planner.css')));
+const featureStyles=['pyq','career','rank','admissions','personal','shell','recruitment','atlas','study-planner','preparation-home'];
+await write('dist/features.css',(await Promise.all(featureStyles.map(name=>read('src/features/'+name+'.css')))).join('\n'));
 await write('dist/recruitment-sw.js',await read('src/app/recruitment-sw.js'));
 const html=await read('dist/index.html');
 for(const match of html.matchAll(/(?:src|href)=["']([^"']+)/g)){

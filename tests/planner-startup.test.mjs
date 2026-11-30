@@ -23,11 +23,13 @@ function fixture({hash='',preference=null,storageBlocked=false}={}){
  return {window,document,location,nodes,scripts,timers,attributes,documentHandlers,handlers,reloads:()=>reloads};
 }
 
-test('first visits choose the planner, remembered Lab is restored, and explicit links win even without storage',()=>{
- assert.equal(fixture().location.hash,'#planner');
- assert.equal(fixture({preference:'lab'}).location.hash,'#lab');
- assert.equal(fixture({preference:'unknown'}).location.hash,'#planner');
- assert.equal(fixture({storageBlocked:true}).location.hash,'#planner');
+test('the home route is the default and explicit preparation and research links still win',()=>{
+ assert.equal(fixture().location.hash,'#home');
+ assert.equal(fixture({preference:'lab'}).location.hash,'#home');
+ assert.equal(fixture({preference:'unknown'}).location.hash,'#home');
+ assert.equal(fixture({storageBlocked:true}).location.hash,'#home');
+ assert.equal(fixture({hash:'#planner',preference:'lab'}).location.hash,'#planner');
+ assert.equal(fixture({hash:'#lab?subject=Networks',storageBlocked:true}).location.hash,'#lab?subject=Networks');
  assert.equal(fixture({hash:'#rank?year=2025',preference:'lab',storageBlocked:true}).location.hash,'#rank?year=2025');
 });
 
