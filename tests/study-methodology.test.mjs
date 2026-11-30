@@ -8,8 +8,8 @@ import {STUDY_STRENGTH_FACTORS} from '../src/domains/study-personalization.mjs';
 test('plain methodology derives coverage and explains chosen rules without claiming calibration',()=>{
  const host=createResearchHost(),model=buildMarksStudyPriorities(host.run('R.questions')),html=studyMethodologyHtml(model);
  for(const value of [model.totalQuestions,model.totalMarks,model.recentPeriod.label,model.earlierPeriod.label])assert(html.includes(String(value)));
- for(const [name,value]of Object.entries(STUDY_STRENGTH_FACTORS)){assert(html.includes(name));assert(html.includes('× '+value));}
- for(const phrase of ['subject marks ÷ all marks × 100','priority score = share × trend factor × strength factor','0.8–1.2','Marks-to-all','No effort factor','independent human certification','Paper/set identifiers are not explicit','full precision'])assert(html.includes(phrase),phrase);
+ for(const [name,value]of Object.entries(STUDY_STRENGTH_FACTORS)){assert(html.includes(name));assert(html.includes('× '+value.toFixed(1)));}
+ for(const phrase of ['subject marks ÷ all marks × 100','priority score = share × trend factor × strength factor','0.8–1.2','marks-to-all','one appearance per distinct year','Future papers can differ','Paper and set IDs are unavailable','full precision'])assert(html.includes(phrase),phrase);
  const fallback=studyMethodologyHtml(buildMarksStudyPriorities([{subject:'Networks',year:2026}]));assert(fallback.includes('Marks data unavailable'));assert(!fallback.includes('Every retained record currently has a numeric'));
 });
 
