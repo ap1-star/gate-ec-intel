@@ -65,6 +65,10 @@ test('rank handoffs preserve units and model provenance without treating exam ye
 test('rank workspace starts empty, supports three explicit scenarios, and updates every real comparison',()=>{
  const app=fixture(),rank=app.workspace;
  assert.match(rank.render(),/Enter a marks scenario/);assert(!rank.render().includes('career-rank-number'));
+ assert.match(rank.render(),/aria-label="Try 55 marks"/);
+ assert.equal(rank.handleClick(action('example',undefined,{rankMarks:'55'})),true);
+ assert.match(rank.render(),/class="career-rank-number rank-primary-number">550<\/strong>/);
+ assert.match(rank.render(),/data-rank-region="preview" aria-hidden="true"><span>Estimated AIR<\/span><strong>550<\/strong>/);
  assert.equal(rank.handleInput(input('45')),true);assert.match(rank.render(),/value="45"/);
  rank.handleClick(action('add'));rank.handleInput(input('55'));rank.handleClick(action('add'));rank.handleInput(input('65'));
  let html=rank.render();assert.equal((html.match(/<article class="rank-scenario-card /g)||[]).length,3);
@@ -124,17 +128,18 @@ test('live updates retain focused input identity and batch multiple slider event
  }finally{globalThis.document=previousDocument;globalThis.requestAnimationFrame=previousFrame;}
 });
 
-test('valid slider updates retain the result number and use only optional opacity motion',()=>{
+test('valid slider updates retain the result number and move only the optional decorative layer',()=>{
  const app=fixture('marks=55&year=2025&category=GEN'),rank=app.workspace;rank.render();
  const previousDocument=globalThis.document,previousFrame=globalThis.requestAnimationFrame,previousMatchMedia=globalThis.matchMedia;
  const animations=[];let reducedMotion=false,cancellations=0;
  const numericNode=value=>({nodeType:1,nodeName:'STRONG',attributes:[],childNodes:[{nodeType:3,nodeName:'#text',nodeValue:value}],get textContent(){return this.childNodes[0].nodeValue;}});
  const numberNode=numericNode(predictRank({marks:55,year:2025,category:'GEN'}).rank.toLocaleString('en'));
- numberNode.animate=(frames,options)=>{animations.push({frames,options});return {cancel(){cancellations++;}};};
+ const pulse={animate(frames,options){animations.push({frames,options});return {cancel(){cancellations++;}};}};
+ numberNode.animate=()=>assert.fail('The number must stay static');
  const panel={childNodes:[numberNode],querySelector:selector=>selector==='.rank-primary-number'?numberNode:null,set innerHTML(value){assert.fail('a valid update replaced the live result panel');}};
  const regions=new Map(['tabs','scenarios','history','error'].map(name=>[name,{innerHTML:''}]));
  const markerContainer={querySelectorAll:()=>[],insertAdjacentHTML(){}};
- const root={querySelector:selector=>selector==='[data-rank-region="result"]'?panel:selector==='[data-rank-markers]'?markerContainer:regions.get(selector.match(/data-rank-region="([^"]+)"/)?.[1])??null};
+ const root={querySelector:selector=>selector==='[data-rank-region="result"]'?panel:selector==='[data-rank-pulse]'?pulse:selector==='[data-rank-markers]'?markerContainer:regions.get(selector.match(/data-rank-region="([^"]+)"/)?.[1])??null};
  globalThis.document={querySelector:()=>root,createElement:tag=>{
   assert.equal(tag,'template');
   return {content:null,set innerHTML(html){const value=html.match(/class="career-rank-number rank-primary-number">([^<]+)<\/strong>/)?.[1];assert(value,'a valid result contains its AIR');this.content={childNodes:[numericNode(value)]};}};
@@ -148,7 +153,7 @@ test('valid slider updates retain the result number and use only optional opacit
    assert.equal(numberNode.textContent,predictRank({marks:Number(marks),year:2025,category:'GEN'}).rank.toLocaleString('en'));
   }
   assert.equal(app.renders(),0);assert.equal(animations.length,2);assert.equal(cancellations,1);
-  for(const animation of animations){assert.deepEqual(animation.frames,[{opacity:.55},{opacity:1}]);assert(animation.options.duration>0&&animation.options.duration<=250,'result motion stays brief');}
+  for(const animation of animations){assert.deepEqual(animation.frames,[{opacity:.9,transform:'scale(1)'},{opacity:0,transform:'scale(1.05)'}]);assert(animation.options.duration>0&&animation.options.duration<=300,'result motion stays brief');}
   reducedMotion=true;rank.handleInput(input('45','slider'));
   assert.equal(panel.childNodes[0],numberNode);assert.equal(numberNode.textContent,predictRank({marks:45,year:2025,category:'GEN'}).rank.toLocaleString('en'));
   assert.equal(animations.length,2,'reduced motion suppresses new animation');assert.equal(cancellations,2,'an existing animation is stopped');
