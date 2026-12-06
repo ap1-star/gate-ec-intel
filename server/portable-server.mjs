@@ -21,7 +21,7 @@ export function canonicalOrigin(value,{allowLoopback=false}={}){
  if(url.username||url.password||url.pathname!=='/'||url.search||url.hash||!(url.protocol==='https:'||allowLoopback&&url.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(url.hostname)))throw Error('PUBLIC_ORIGIN must be an HTTPS origin without a path, query or credentials.');
  return url.origin;
 }
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.md':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8','.jpg':'image/jpeg','.png':'image/png'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.md':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp'};
 export async function loadPortableEnvironment(env,{allowLoopback=false}={}){
  const suppliedOrigin=String(env.PUBLIC_ORIGIN||'').trim()||String(env.RENDER_EXTERNAL_URL||'').trim()||(env.RAILWAY_PUBLIC_DOMAIN?'https://'+env.RAILWAY_PUBLIC_DOMAIN:'');
  const origin=suppliedOrigin?canonicalOrigin(suppliedOrigin,{allowLoopback}):null;

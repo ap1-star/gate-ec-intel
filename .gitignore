@@ -17,6 +17,7 @@ node_modules/
 /dist/study-priorities.json
 /dist/server/
 /dist/career-atlas*.json
+/dist/aurora-*.webp
 
 # Distribution copies and local audit/runtime artifacts do not belong in source control.
 *.zip

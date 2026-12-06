@@ -150,7 +150,9 @@ test('search debounce does not render an old admission route after navigation',a
 
 test('source rows and keyboard chart markers remain semantically explicit',()=>{
  const app=fixture('score=702&year=2025&category=GEN');const html=app.feature.renderers.admissions();
- assert.match(html,/role="button" tabindex="0"/);assert.match(html,/Supplied cutoff \/ operated range/);assert.match(html,/Your GATE score/);assert.match(html,/No admission probabilities/);
+ assert.match(html,/role="button" tabindex="0"/);assert.match(html,/Supplied cutoff \/ operated range/);assert.match(html,/Your GATE score/);assert.match(html,/Historical references only/);
+ assert.match(html,/role="table" aria-label="Historical admission evidence"/);
+ assert.match(html,/role="rowheader" scope="row"/);
  assert(!html.includes('undefined'));assert(!html.includes('NaN'));
  const row=PROGRAMME_RECORDS.find(record=>record.cutoff!==null);
  let prevented=false;

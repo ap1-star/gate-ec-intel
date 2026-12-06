@@ -178,11 +178,15 @@ const ResearchUI = (() => {
   }
   function Overview() {
     const rows=scope(),data=groups(rows),source=rows.filter(q=>q.source.visual_review_completed).length;
-    const coverage=rows.length?F(source/rows.length*100,0)+'<span>%</span>':'—';
-    return '<div class="aurora-overview"><div class="aurora-overview-head"><div class="overview-meta">'+SourceBadge('2019–2026 master papers','database')+'<span>'+rows.length+' records in scope</span><span class="meta-separator"></span><a href="#audit">'+source+' source-reviewed '+icon('arrow-up-right')+'</a></div><a class="text-link overview-methods-link" href="#evidence">Read the methodology '+icon('arrow-up-right')+'</a></div>'+
-      '<div class="metrics overview-metrics">'+MetricCard('Questions',rows.length,$('#subject').value==='all'?'EC + General Aptitude':E($('#subject').value))+MetricCard('Historical marks',sum(rows.map(q=>q.marks)),'In the selected scope')+MetricCard('Annual papers',scopeYears().length,'Years in the selected scope')+MetricCard('Source coverage',coverage,source+' of '+rows.length+' visually reviewed')+'</div>'+
-      '<div class="aurora-research-strip"><span>'+icon('activity')+' Historical allocation</span><span>Question-level evidence</span><span>Transparent assumptions</span><a href="#lab">Open statistical lab '+icon('arrow-up-right')+'</a></div>'+
-      '<div class="aurora-analysis-grid">'+overviewTrend(data)+'<aside class="aurora-support-rail" aria-label="Allocation stability">'+stability(data)+'</aside></div><div class="aurora-scope-brief">'+overviewInsights(data,rows)+'</div><div class="aurora-section-label">Across the papers <span>Compare allocation by subject and year</span></div>'+overviewHeatmap(data)+'<div class="aurora-section-label">Behind the numbers <span>Inspect the questions in your current scope</span></div>'+ResearchTable(selectedQuestionRows())+'</div>';
+    const coverage=rows.length?F(source/rows.length*100,0)+'%':'—';
+    const row=(label,value,detail)=>'<div><dt>'+E(label)+'</dt><dd>'+E(value)+'</dd><small>'+E(detail)+'</small></div>';
+    return '<div class="aurora-overview"><section class="research-coverage" aria-label="Scope summary"><dl>'+
+      row('Question records',rows.length,$('#subject').value==='all'?'Across all subjects':$('#subject').value)+
+      row('Historical marks',sum(rows.map(q=>q.marks)),'In the selected scope')+
+      row('Annual papers',scopeYears().length,'In the selected years')+
+      row('Source coverage',coverage,source+' of '+rows.length+' visually reviewed')+
+      '</dl><nav class="research-coverage-actions" aria-label="Related research"><a href="#lab">Open Research Lab '+icon('arrow-up-right')+'</a><a href="#audit">Review data integrity '+icon('arrow-up-right')+'</a><a href="#evidence">Read the methodology '+icon('arrow-up-right')+'</a></nav></section>'+
+      '<div class="aurora-analysis-grid">'+overviewTrend(data)+'<aside class="aurora-support-rail" aria-label="Allocation stability">'+stability(data)+'</aside></div><div class="aurora-scope-brief">'+overviewInsights(data,rows)+'</div>'+overviewHeatmap(data)+ResearchTable(selectedQuestionRows())+'</div>';
   }
   function secondaryNavigation() {
     const group=activeGroup();
@@ -196,6 +200,11 @@ window.ResearchUI=ResearchUI;
 
 /* One presentation render pipeline for all existing analytical routes. */
 const ui = ResearchUI;
+function researchTitle(route){
+ const featured=route==='lab'||route==='monitor';
+ const label='GATE EC · '+R.years[0]+'–'+R.years.at(-1);
+ return '<div class="research-masthead'+(featured?' research-masthead-featured':'')+'"><div class="research-masthead-copy"><span class="research-masthead-label">'+E(label)+'</span><h1 id="title">'+E(ui.names[route])+'</h1><p id="subtitle">'+E(ui.descriptions[route])+'</p></div>'+(featured?'<div class="research-molecule" aria-hidden="true"></div>':'')+'</div>';
+}
 const savedViews=window.TerminalPreferences.create({storage:()=>window.localStorage,allowedRoutes:routeCatalog.working.flatMap(item=>item.routes),scopeOptions:{from:R.years,to:R.years,subject:['all',...R.subjects],quality:['all','clear','changed']},templates:{questionContext:{...questionContext},difficulty:{...difficultyState},research:{...researchState}}});
 function saveResearchView(){
  const result=savedViews.save({route:view,scope:['from','to','subject','quality'].map(key=>$('#'+key).value),query,verdict,questionDisplay,questionContext:{...questionContext},difficulty:{...difficultyState},research:{...researchState},issueFilter});
@@ -356,6 +365,9 @@ render = function() {
   const mobileOpen=previousRoute===view&&document.body.classList.contains('mobile-nav-open');
   document.body.className='ui-ready research-app'+(ui.state.collapsed?' sidebar-collapsed':'')+(contextVisible?' context-open':'')+(mobileOpen?' mobile-nav-open':'');
   document.body.dataset.route=view;
+  const research=routeCatalog.sectionFor(view)?.id==='research';
+  if(research)document.body.dataset.workspace='research';
+  else delete document.body.dataset.workspace;
   document.title=ui.names[view]+' · GATE EC';
   ui.AppShell();
   const modeHost=document.getElementById('audienceModes'),showModes=routeCatalog.sectionFor(view)?.id==='research'||['planner','questions','topics','evidence'].includes(view);
@@ -363,10 +375,16 @@ render = function() {
   const contentPanel=document.getElementById('content');
   if(showModes&&studyView){contentPanel.setAttribute('role','tabpanel');contentPanel.setAttribute('aria-labelledby',view==='planner'?'studyPlannerTab':'researchLabTab');}else{contentPanel.removeAttribute('role');contentPanel.removeAttribute('aria-labelledby');}
   if(!['monitor','explorer','subjects','topics','questions','lab','distributions','inference','responses','compare','difficulty','scenarios','audit','reports','evidence'].includes(view))document.querySelectorAll('[data-ui-action="save"],[data-ui-action="share"]').forEach(button=>button.hidden=true);
-  document.querySelector('.page-top>div:first-child').innerHTML=C.PageHeader({title:ui.names[view],description:ui.descriptions[view],eyebrow:view==='monitor'?'GATE EC / Historical intelligence':ui.activeGroup().label});
+  const compactHeading=['rank','admissions','institutes','opportunities'].includes(view);
+  document.querySelector('.page-top>div:first-child').innerHTML=research?researchTitle(view):
+    compactHeading?'<h1 id="title">'+E(ui.names[view])+'</h1>':
+    C.PageHeader({title:ui.names[view],description:ui.descriptions[view],eyebrow:ui.activeGroup().label});
   document.querySelector('.page-actions').hidden=true;
   document.querySelector('.scope-bar').hidden=view.startsWith('recruitment')||['home','opportunities','placements','companies','gate-reports','psu-evidence','bits-offers','career-sources','technical-exams','recruiters','inference','responses','evidence','settings','unavailable','rank','admissions','institutes','psu','dashboard','profile','planner','study-plan','mocks','reminders','forum','admin'].includes(view);
-  $('#content').innerHTML=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?(studyView?.labTopicHtml?.(labTopic)||'')+(studyView?.helpHtml(view)||''):'')+(view==='evidence'?studyView?.methodologyHtml()||'':'')+ui.secondaryNavigation()+routeFunctions[view]();
+  const navigation=ui.secondaryNavigation();
+  const evidence=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?studyView?.labTopicHtml?.(labTopic)||'':'')+(view==='evidence'?studyView?.methodologyHtml()||'':'');
+  const definitions=view==='lab'?studyView?.helpHtml(view)||'':'';
+  $('#content').innerHTML=(research?navigation+evidence:evidence+navigation)+routeFunctions[view]()+definitions;
   updateContext();
   hydratePanels();
   window.TerminalVisualization.apply(document.querySelector('#content'),theme);

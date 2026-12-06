@@ -12,3 +12,38 @@
 .atlas-numeric-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:24px;padding:0 0 24px;border-bottom:1px solid var(--border-soft)}.atlas-numeric-insights>div{display:flex;flex-direction:column;gap:8px}.atlas-numeric-insights b{font:450 26px var(--mono,monospace);color:var(--text);letter-spacing:-.7px;line-height:1.3}.atlas-numeric-insights span{font-size:10px;color:var(--muted);line-height:1.7;max-width:35ch}@media(max-width:480px){.atlas-numeric-insights{grid-template-columns:1fr 1fr;gap:20px}.atlas-numeric-insights b{font-size:22px}}
 .atlas-distribution{padding-top:12px;margin-top:14px;border-top:1px solid var(--border-soft)}.atlas-distribution h5{font-size:12px;font-weight:500;color:var(--secondary);margin:0 0 12px}.atlas-bin-track{display:block;min-width:90px;max-width:180px;height:6px;background:var(--border-soft);border-radius:2px;margin-top:5px;overflow:hidden}.atlas-bin-track i{display:block;background:var(--accent);height:100%}.atlas-pay-note{font-size:9px!important;line-height:1.5;color:var(--muted);max-width:210px}
 .atlas-model-note{grid-column:1/-1;border:1px solid var(--warning,var(--accent));border-radius:5px;padding:13px 16px;margin:0!important;color:var(--warning,var(--accent))!important;max-width:none!important;background:var(--surface)}
+
+.atlas-admissions-masthead{
+ display:grid;grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);
+ overflow:hidden;border-block:1px solid var(--border);
+ background:color-mix(in srgb,var(--accent) 5%,var(--surface));
+}
+.atlas-admissions-masthead>div:first-child{min-width:0;padding:clamp(20px,3vw,37px)}
+.atlas-admissions-masthead h2{
+ margin:0 0 9px;color:var(--text);
+ font:400 clamp(30px,5vw,58px)/.99 Georgia,serif;letter-spacing:-.043em;
+}
+.atlas-admissions-masthead p{color:var(--secondary);font-size:13px;line-height:1.62;max-width:44ch;margin:0}
+.atlas-admissions-masthead a{
+ display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--accent);
+ text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;font-size:12px;
+}
+.atlas-admissions-plate{
+ min-width:0;min-height:100%;border-inline-start:1px solid var(--border);
+ background:var(--surface-raised) url('aurora-admissions.webp') center 53%/cover no-repeat;
+}
+.atlas-workspace[data-atlas-route="opportunities"] .atlas-controls{
+ border-radius:2px;border-inline:0;background:color-mix(in srgb,var(--accent) 3%,var(--surface));padding-block:18px;
+}
+.atlas-workspace[data-atlas-route="opportunities"] .atlas-results{border-radius:2px}
+.atlas-workspace[data-atlas-route="opportunities"] .atlas-results-heading h2{
+ font:400 clamp(23px,2.5vw,32px)/1.1 Georgia,serif;letter-spacing:-.025em;
+}
+.atlas-workspace[data-atlas-route="opportunities"] .atlas-controls button,
+.atlas-workspace[data-atlas-route="opportunities"] .atlas-results button{min-height:44px}
+@media(max-width:530px){
+ .atlas-admissions-masthead{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)}
+ .atlas-admissions-masthead>div:first-child{padding:17px 12px}
+ .atlas-admissions-masthead h2{font-size:clamp(24px,8vw,38px)}
+ .atlas-admissions-masthead p{font-size:12px}
+}

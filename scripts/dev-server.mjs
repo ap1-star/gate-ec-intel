@@ -24,7 +24,7 @@ if(development){try{secret=await readFile(database+'.secret','utf8')}catch{secre
 const localAuth=development?createLocalAuth({db,secret,ownerUsername}):null;
 const api=createApi({db,authMode:development?'development':'unavailable',localAuth,schedulerActive:scheduler,recruitmentCatalogue,evaluateTechnicalEligibility,questionIds:catalogue.questionIds,paperIds:catalogue.papers.map(p=>p.id),subjects:catalogue.subjects,topicsBySubject:catalogue.topicsBySubject,predictRank,careerDataVersion:CAREER_DATA_VERSION,clientKey:()=> 'loopback',log:entry=>process.stderr.write(JSON.stringify(entry)+'\n')});
 const dist=resolve(root,'dist');
-const mimes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.md':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8'};
+const mimes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.csv':'text/csv; charset=utf-8','.md':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8'};
 const server=http.createServer(async(incoming,outgoing)=>{
  try{
   const url=new URL(incoming.url,'http://127.0.0.1:'+port);

@@ -183,7 +183,8 @@ export function createAtlasFeature(bridge,{loader}={}){
  }
  function render(route){
   readContext();const key=ROUTES[route],rows=state.loaded.has(key)?matched(route):[],body=state.errors.has(key)?'<section class="atlas-error" role="alert"><h2>Evidence snapshot could not be loaded</h2><p>'+E(state.errors.get(key))+'</p>'+button('retry','Retry snapshot','data-atlas-route="'+route+'"')+'</section>':!state.loaded.has(key)?C.LoadingSkeleton({label:'Loading imported '+tabLabels[route].toLowerCase()+' evidence'}):controls(route)+(state.notice?'<p class="atlas-notice" role="status">'+E(state.notice)+'</p>':'')+(route==='opportunities'?opportunityOverview(rows)+comparison():standardOverview(route,rows)+numericInsights(route,rows))+table(route,rows)+statusNote();
-  return '<div class="atlas-workspace" data-atlas-route="'+route+'">'+navigation(route)+body+'</div>';
+  const masthead=route==='opportunities'?'<section class="atlas-admissions-masthead" aria-labelledby="atlasAdmissionsTitle"><div><h2 id="atlasAdmissionsTitle">Find a programme</h2><p>Compare previous rounds by GATE score, category and programme. Check the exact degree and paper rules before shortlisting.</p><a href="#admissions">Open Admissions Explorer '+icon('arrow-up-right')+'</a></div><div class="atlas-admissions-plate" aria-hidden="true"></div></section>':'';
+  return '<div class="atlas-workspace" data-atlas-route="'+route+'">'+masthead+navigation(route)+body+'</div>';
  }
  async function load(route=current(),force=false){
   if(!Object.hasOwn(ROUTES,route))return;const key=ROUTES[route];if(!force&&state.loaded.has(key))return;if(state.loading.has(key))return state.loading.get(key);

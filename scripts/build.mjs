@@ -1,4 +1,4 @@
-import {readFile,writeFile,mkdir,stat,readdir} from 'node:fs/promises';
+import {copyFile,readFile,writeFile,mkdir,stat,readdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
@@ -7,12 +7,14 @@ const root=resolve(import.meta.dirname,'..');
 const read=path=>readFile(resolve(root,path),'utf8');
 const write=(path,text)=>writeFile(resolve(root,path),text.replace(/\r\n/g,'\n'),'utf8');
 await mkdir(resolve(root,'dist'),{recursive:true});
+for(const asset of await readdir(resolve(root,'src/assets')))await copyFile(resolve(root,'src/assets',asset),resolve(root,'dist',asset));
 await write('dist/appearance.js',await read('src/app/appearance.js'));
 await write('dist/index.html',await read('src/ui/index.html'));
 const foundation=await Promise.all(['src/ui/components.js','src/ui/visualization.js','src/app/routes.js','src/app/preferences.js','src/app/bootstrap.js'].map(read));
 await write('dist/foundation.js',foundation.join('\n\n'));
 await write('dist/interface.js',await read('src/ui/research-workspace.js'));
-await write('dist/interface.css',(await read('src/ui/workspace.css'))+'\n'+(await read('src/ui/tokens.css'))+'\n'+(await read('src/ui/part1.css')));
+const interfaceStyles=['workspace','tokens','part1','research-identity'];
+await write('dist/interface.css',(await Promise.all(interfaceStyles.map(name=>read('src/ui/'+name+'.css')))).join('\n'));
 await bundle({entryPoints:[resolve(root,'src/features/index.mjs')],outfile:resolve(root,'dist/features.js'),bundle:true,format:'iife',platform:'browser',target:'es2022',legalComments:'none',logLevel:'warning'});
 await write('dist/features.css',(await read('src/features/pyq.css'))+'\n'+(await read('src/features/career.css'))+'\n'+(await read('src/features/rank.css'))+'\n'+(await read('src/features/admissions.css'))+'\n'+(await read('src/features/personal.css'))+'\n'+(await read('src/features/shell.css'))+'\n'+(await read('src/features/recruitment.css')));
 await write('dist/recruitment-sw.js',await read('src/app/recruitment-sw.js'));
@@ -23,7 +25,7 @@ for(const match of html.matchAll(/(?:src|href)=["']([^"']+)/g)){
 const hosting=JSON.parse(await read('.openai/hosting.json'));
 if(hosting.d1!=='DB'||hosting.static)throw new Error('Expected the persistent Worker deployment with logical D1 binding DB.');
 // Embed compressed public assets so the Worker artifact does not rely on an implicit ASSETS binding.
-const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json; charset=utf-8',svg:'image/svg+xml',csv:'text/csv; charset=utf-8',md:'text/plain; charset=utf-8',txt:'text/plain; charset=utf-8'};
+const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json; charset=utf-8',svg:'image/svg+xml',webp:'image/webp',csv:'text/csv; charset=utf-8',md:'text/plain; charset=utf-8',txt:'text/plain; charset=utf-8'};
 const assets={};for(const item of await readdir(resolve(root,'dist'),{withFileTypes:true})){
  if(!item.isFile())continue;const bytes=await readFile(resolve(root,'dist',item.name)),extension=item.name.split('.').at(-1);
  assets['/'+item.name]={type:types[extension]||'application/octet-stream',hash:createHash('sha256').update(bytes).digest('hex').slice(0,24),data:gzipSync(bytes,{level:9}).toString('base64')};

@@ -1,8 +1,5 @@
 /* Admissions compares source records; its layout and lighting consume Aurora tokens. */
 .admissions-workspace{gap:22px;--admissions-motion:200ms}
-.admissions-context-strip{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;color:var(--muted);font-size:12px;line-height:1.6;padding-bottom:17px;border-bottom:1px solid var(--border-soft)}
-.admissions-context-strip>span{display:inline-flex;align-items:center;gap:8px}
-.admissions-context-strip .ui-icon{width:16px;height:16px;color:var(--accent)}
 .admissions-layout{display:grid;grid-template-columns:minmax(245px,275px) minmax(0,1fr);gap:28px;align-items:start;min-width:0}
 .admissions-control-rail,.admissions-main{min-width:0}
 .admissions-main{display:grid;gap:26px;align-content:start}
@@ -148,7 +145,7 @@
 @media(min-width:1500px){.admissions-layout{grid-template-columns:290px minmax(0,1fr);gap:32px}.admissions-controls{padding:26px}.admissions-record{padding:24px}.admissions-evidence-stage{padding:30px}}
 @media(max-width:1260px){.admissions-layout{grid-template-columns:245px minmax(0,1fr);gap:22px}.admissions-controls{padding:20px}.admissions-evidence-stage{padding:23px}.admissions-stage-head{flex-wrap:wrap}.admissions-score-summary{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;text-align:left}.admissions-score-summary>small{max-width:none}.admissions-score-summary>span{margin:0}.admissions-score-summary>strong{font-size:37px}.admissions-comparison-grid{grid-template-columns:repeat(3,minmax(230px,1fr))}.admissions-method-grid{grid-template-columns:1fr;gap:20px}.admissions-method-grid>div+div{border-top:1px solid var(--border-soft);padding-top:20px}.admissions-source-body{grid-template-columns:1fr;gap:20px}.admissions-record-grid{gap:14px}.admissions-record{padding:18px}.admissions-record-reference{align-items:flex-start;flex-direction:column;gap:8px}}
 @media(max-width:1000px){.admissions-layout{grid-template-columns:minmax(210px,235px) minmax(0,1fr);gap:20px}.admissions-record-grid{grid-template-columns:1fr}.admissions-section-head{flex-wrap:wrap;gap:14px}.admissions-record-reference{flex-direction:row;align-items:center;gap:15px}.admissions-comparison-grid:has(>.admissions-record:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(230px,1fr))}.admissions-comparison-grid:has(>.admissions-record:only-child){grid-template-columns:1fr}.admissions-source-detail{padding:20px}}
-@media(max-width:760px){.admissions-layout{grid-template-columns:1fr;gap:24px}.admissions-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 15px}.admissions-control-title,.admissions-controls>.admissions-unit-note,.admissions-control-divider,.admissions-control-actions,.admissions-controls>.admissions-check,.admissions-field:has(>.admissions-candidate-input){grid-column:1/-1}.admissions-controls>.admissions-control-divider{margin:3px 0}.admissions-control-actions>.career-primary{width:auto}.admissions-rail-foot{margin-top:12px}.admissions-record-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admissions-record-reference{flex-direction:column;align-items:flex-start}.admissions-context-strip{gap:9px 18px}.admissions-main{gap:23px}.admissions-stage-head h2{font-size:27px}.admissions-check{min-height:38px}.admissions-source-body dl{grid-template-columns:115px minmax(0,1fr)}}
+@media(max-width:760px){.admissions-layout{grid-template-columns:1fr;gap:24px}.admissions-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 15px}.admissions-control-title,.admissions-controls>.admissions-unit-note,.admissions-control-divider,.admissions-control-actions,.admissions-controls>.admissions-check,.admissions-field:has(>.admissions-candidate-input){grid-column:1/-1}.admissions-controls>.admissions-control-divider{margin:3px 0}.admissions-control-actions>.career-primary{width:auto}.admissions-rail-foot{margin-top:12px}.admissions-record-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admissions-record-reference{flex-direction:column;align-items:flex-start}.admissions-main{gap:23px}.admissions-stage-head h2{font-size:27px}.admissions-check{min-height:38px}.admissions-source-body dl{grid-template-columns:115px minmax(0,1fr)}}
 @media(max-width:480px){.admissions-workspace{gap:19px}.admissions-controls{padding:18px;gap:17px 12px}.admissions-field>input,.admissions-field>select{font-size:13px;min-height:46px;padding:10px}.admissions-field:has([name="programme"]),.admissions-field:has([name="query"]){grid-column:1/-1}.admissions-field>input.admissions-candidate-input{min-height:80px;font-size:38px}.admissions-control-title h2{font-size:23px}.admissions-evidence-stage{padding:21px 18px}.admissions-stage-head{gap:15px;margin-bottom:17px}.admissions-stage-head h2{font-size:25px}.admissions-score-summary>strong{font-size:40px}.admissions-score-summary>small{flex-basis:100%;margin-top:-2px}.admissions-chart-scroll{margin-inline:-3px}.admissions-chart-legend{gap:10px}.admissions-chart-legend>span{font-size:12px}.admissions-evidence-stats{gap:10px 20px}.admissions-section-head h2{font-size:22px}.admissions-record-grid{grid-template-columns:1fr}.admissions-record{padding:21px}.admissions-record-reference{flex-direction:row;align-items:center;gap:15px}.admissions-record-reference strong{font-size:29px}.admissions-record-top .admissions-compare-toggle{min-height:42px}.admissions-record-actions .text-link{min-height:42px;font-size:13px}.admissions-source-body dl{grid-template-columns:1fr;gap:3px}.admissions-source-body dd{margin-bottom:12px}.admissions-source-primary>strong{font-size:36px}.admissions-source-detail{padding:21px 18px}.admissions-comparison-empty{padding:18px}.admissions-comparison-empty>span{display:none}.admissions-comparison-grid{grid-template-columns:repeat(3,minmax(245px,1fr))}.admissions-comparison-grid:has(>.admissions-record:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(245px,1fr))}.admissions-comparison-grid:has(>.admissions-record:only-child){grid-template-columns:1fr}.admissions-control-actions .button,.admissions-results .pagination .button{min-height:44px}.admissions-unavailable{min-height:245px}}
 @media(prefers-reduced-motion:reduce){.admissions-workspace{--admissions-motion:0ms}.admissions-candidate-marker{transition:none}.admissions-record:hover{transform:none}.admissions-updated{animation:none}.admissions-chart-point circle{filter:none!important}}
 
@@ -212,4 +209,284 @@
 .admissions-current-scenario{margin:0}
 .admissions-model-note{margin:0;font-size:12px}
 @media(max-width:1100px){.admissions-insight{grid-template-columns:1fr;gap:20px}.admissions-insight-counts{gap:32px}.admissions-insight-counts>span{max-width:none;flex-direction:row;align-items:baseline;gap:8px}.admissions-insight-counts strong{font-size:23px}.admissions-primary-fields{grid-template-columns:1fr 1fr}.admissions-control-title{display:block}.admissions-control-title p{max-width:none}.admissions-secondary-fields{grid-template-columns:1fr 1fr}.admissions-secondary-fields>.admissions-field:first-child{grid-column:1/-1}}
-@media(max-width:650px){.admissions-controls{padding:18px;gap:15px}.admissions-primary-fields{gap:14px}.admissions-primary-fields .admissions-field>input.admissions-candidate-input{height:52px;min-height:52px;font-size:26px}.admissions-primary-fields .admissions-field>select{font-size:12px;padding:9px}.admissions-control-actions{flex-wrap:wrap}.admissions-control-actions>span{width:100%;margin-bottom:3px}.admissions-control-actions>.button{flex:1}.admissions-secondary-fields{grid-template-columns:1fr}.admissions-insight-counts{flex-wrap:wrap;gap:14px 22px}.admissions-insight-counts>span{font-size:10px}.admissions-insight h2{font-size:23px}.admissions-refinements>summary>span,.admissions-chart-drawer>summary>span,.admissions-comparison-drawer>summary>span{display:block;margin:3px 0 0}.admissions-institute-index{grid-template-columns:1fr}.admissions-institute-option{padding:12px 15px}.admissions-institute-option span{margin-top:3px}.admissions-results .admissions-section-head{align-items:flex-start}.admissions-context-strip{font-size:10px}.admissions-results .segmented-control{width:auto}}
+@media(max-width:650px){.admissions-controls{padding:18px;gap:15px}.admissions-primary-fields{gap:14px}.admissions-primary-fields .admissions-field>input.admissions-candidate-input{height:52px;min-height:52px;font-size:26px}.admissions-primary-fields .admissions-field>select{font-size:12px;padding:9px}.admissions-control-actions{flex-wrap:wrap}.admissions-control-actions>span{width:100%;margin-bottom:3px}.admissions-control-actions>.button{flex:1}.admissions-secondary-fields{grid-template-columns:1fr}.admissions-insight-counts{flex-wrap:wrap;gap:14px 22px}.admissions-insight-counts>span{font-size:10px}.admissions-insight h2{font-size:23px}.admissions-refinements>summary>span,.admissions-chart-drawer>summary>span,.admissions-comparison-drawer>summary>span{display:block;margin:3px 0 0}.admissions-institute-index{grid-template-columns:1fr}.admissions-institute-option{padding:12px 15px}.admissions-institute-option span{margin-top:3px}.admissions-results .admissions-section-head{align-items:flex-start}.admissions-results .segmented-control{width:auto}}
+
+/* Admissions uses a printed prospectus hierarchy: image, comparison controls, evidence ledger. */
+.admissions-workspace {
+  --admissions-display: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --admissions-paper: color-mix(in srgb, var(--color-surface-signature) 90%, var(--chart-series-8));
+  --admissions-rule: color-mix(in srgb, var(--border) 82%, var(--chart-series-8));
+  gap:clamp(20px,3vw,35px);
+}
+.admissions-masthead {
+  display:grid;
+  grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);
+  min-height:276px;
+  overflow:hidden;
+  border:1px solid var(--admissions-rule);
+  border-radius:var(--radius);
+  background:var(--admissions-paper);
+}
+.admissions-masthead-copy {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:14px;
+  min-width:0;
+  padding:clamp(26px,4vw,54px);
+}
+.admissions-masthead-copy h2 {
+  margin:0;
+  max-width:16ch;
+  font:500 clamp(35px,5vw,65px)/.98 var(--admissions-display);
+  letter-spacing:-.046em;
+  text-wrap:balance;
+  color:var(--text);
+}
+.admissions-masthead-copy p {
+  max-width:58ch;
+  margin:0;
+  color:var(--secondary);
+  font-size:14px;
+  line-height:1.6;
+}
+.admissions-masthead-copy .admissions-masthead-scope {
+  color:var(--text);
+  font:500 11px/1.55 var(--mono);
+  white-space:normal;
+  letter-spacing:.075em;
+  text-transform:uppercase;
+}
+.admissions-masthead-scope span {margin-inline:5px;color:var(--muted)}
+.admissions-masthead-copy .admissions-masthead-note {
+  width:fit-content;
+  margin-top:5px;
+  padding-top:12px;
+  border-top:1px solid var(--admissions-rule);
+  color:var(--muted);
+  font-size:12px;
+}
+.admissions-masthead-plate {
+  min-width:0;
+  height:100%;
+  border-inline-start:1px solid var(--admissions-rule);
+  background:
+    linear-gradient(15deg, color-mix(in srgb, var(--canvas) 24%, transparent), transparent 68%),
+    url("aurora-admissions.webp") 52% 46% / cover no-repeat,
+    linear-gradient(130deg, var(--surface-raised) 25%, var(--admissions-paper) 25% 52%, var(--surface) 52%);
+}
+.admissions-workspace .admissions-controls {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:14px 20px;
+  padding:16px 0 18px;
+  background:transparent;
+  border:0;
+  border-block:1px solid var(--admissions-rule);
+  border-radius:0;
+}
+.admissions-workspace :is(.admissions-control-title,.admissions-primary-fields,.admissions-unit-note,.admissions-refinements[open]) {grid-column:1/-1}
+.admissions-workspace .admissions-control-title h2 {
+  margin:0;
+  font:500 27px/1.2 var(--admissions-display);
+  color:var(--text);
+  letter-spacing:-.035em;
+}
+.admissions-workspace .admissions-primary-fields {
+  grid-template-columns:1.05fr 1.2fr 1fr .9fr;
+  gap:12px;
+}
+.admissions-workspace .admissions-field > :is(input,select) {
+  border-color:var(--color-control-border);
+  border-radius:var(--radius-sm);
+  background:var(--color-control);
+  padding-inline:10px;
+  min-height:46px;
+}
+.admissions-workspace .admissions-field > input.admissions-candidate-input {
+  font:500 22px/1.2 var(--mono);
+  height:46px;
+}
+.admissions-workspace .admissions-candidate-input::placeholder {
+  color:var(--muted);
+  font:400 13px/1.2 var(--font);
+  letter-spacing:0;
+}
+.admissions-workspace .admissions-unit-note {margin:0;font-size:12px}
+.admissions-workspace .admissions-refinements {
+  align-self:center;
+  padding:0;
+  border:0;
+}
+.admissions-workspace .admissions-refinements > summary {min-height:44px;padding:11px 0;color:var(--text);font-size:13px}
+.admissions-workspace .admissions-refinements[open] > .admissions-secondary-fields {padding-top:7px}
+.admissions-workspace .admissions-control-actions {
+  grid-column:2;
+  align-self:end;
+  justify-content:flex-end;
+}
+.admissions-workspace .admissions-control-actions > .button {min-height:44px;white-space:normal;text-align:center}
+.admissions-workspace .admissions-main {gap:clamp(19px,2.6vw,30px)}
+.admissions-workspace .admissions-insight {
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:end;
+  border-color:var(--admissions-rule);
+  padding-bottom:17px;
+}
+.admissions-insight h2,.admissions-results .admissions-section-head h2,.admissions-stage-head h2 {
+  margin:5px 0 7px;
+  color:var(--text);
+  font:500 clamp(25px,3vw,36px)/1.12 var(--admissions-display);
+  letter-spacing:-.039em;
+}
+.admissions-workspace .admissions-insight-counts {gap:18px}
+.admissions-workspace .admissions-insight-counts > span {
+  flex-direction:column;
+  gap:3px;
+  padding-inline-start:12px;
+  border-inline-start:1px solid var(--admissions-rule);
+}
+.admissions-workspace .admissions-insight-counts strong {
+  color:var(--text);
+  font:500 26px/1.1 var(--admissions-display);
+  letter-spacing:-.02em;
+}
+.admissions-workspace .admissions-insight-counts .tone-below strong {color:var(--warning)}
+.admissions-results {
+  container:admissions-results / inline-size;
+  min-width:0;
+}
+.admissions-results .admissions-section-head h2 {
+  font:500 clamp(27px,3vw,37px)/1.09 var(--admissions-display);
+  margin:0 0 5px;
+}
+.admissions-results .admissions-section-head p {font-size:12px}
+.admissions-results .segmented-control .button {min-height:44px}
+.admissions-results > .admissions-ledger {
+  border:0;
+  border-block:1px solid var(--admissions-rule);
+  border-radius:0;
+  background:transparent;
+}
+.admissions-ledger .data-table {
+  min-width:0;
+  table-layout:fixed;
+}
+.admissions-ledger .data-table thead th {
+  width:15%;
+  padding:11px 10px;
+  border-bottom:1px solid var(--admissions-rule);
+  background:var(--admissions-paper);
+  color:var(--secondary);
+  font:500 11px/1.45 var(--font);
+  white-space:normal;
+}
+.admissions-ledger .data-table thead th:first-child {width:27%}
+.admissions-ledger .data-table thead th:nth-child(4) {width:20%}
+.admissions-ledger .data-table thead th:last-child {width:8%;text-align:end}
+.admissions-ledger .data-table tbody :is(th,td) {
+  max-width:none;
+  padding:13px 10px;
+  border-bottom:1px solid var(--border-soft);
+  background:none;
+  color:var(--secondary);
+  font:400 12px/1.55 var(--font);
+  text-align:start;
+  vertical-align:top;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.admissions-ledger .data-table tbody tr:last-child > :is(td,th) {border-bottom:0}
+.admissions-ledger .data-table tbody tr:hover > :is(td,th) {background:color-mix(in srgb, var(--admissions-paper) 32%, transparent)}
+.admissions-ledger .data-table tbody tr.is-pinned > :is(td,th) {background:color-mix(in srgb, var(--color-selection) 45%, transparent)}
+.admissions-ledger .data-table .admissions-ledger-programme strong,
+.admissions-ledger .data-table .admissions-ledger-reference strong {
+  display:block;
+  margin:0;
+  color:var(--text);
+  font:500 clamp(16px,1.7vw,21px)/1.2 var(--admissions-display);
+  letter-spacing:-.02em;
+}
+.admissions-ledger .data-table .admissions-ledger-programme small {
+  display:block;
+  margin-top:4px;
+  color:var(--muted);
+  font:400 11px/1.45 var(--font);
+}
+.admissions-ledger-unit {display:none}
+.admissions-ledger .data-table .admissions-ledger-sources .text-link {
+  min-height:44px;
+  margin:0 8px 0 0;
+  padding:4px 0;
+  font-size:12px;
+}
+.admissions-ledger .data-table .admissions-ledger-pin {text-align:right}
+.admissions-ledger .data-table .admissions-ledger-pin .icon-button {width:44px;min-width:44px;height:44px}
+.admissions-ledger-pin .icon-button[aria-pressed="true"] {color:var(--accent);background:var(--color-selection)}
+.admissions-workspace .admissions-source-detail {
+  border-color:var(--admissions-rule);
+  border-radius:var(--radius);
+  box-shadow:none;
+  background:var(--admissions-paper);
+}
+.admissions-source-detail .admissions-section-head h2 {font:500 clamp(23px,3.3vw,36px)/1.12 var(--admissions-display)}
+.admissions-refinements > summary,.admissions-chart-drawer > summary,.admissions-comparison-drawer > summary,.admissions-method > summary {min-height:44px}
+
+@container admissions-results (max-width:740px) {
+  .admissions-ledger .data-table,.admissions-ledger .data-table tbody {display:block;width:100%}
+  .admissions-ledger .data-table thead {
+    position:absolute;
+    inline-size:1px;
+    block-size:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+    white-space:nowrap;
+  }
+  .admissions-ledger .data-table tbody tr {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,.75fr);
+    grid-template-areas:"programme programme" "context reference" "comparison comparison" "sources pin";
+    align-items:start;
+    gap:9px 10px;
+    padding:13px 10px 6px;
+    border-bottom:1px solid var(--admissions-rule);
+  }
+  .admissions-ledger .data-table tbody tr:last-child {border-bottom:0}
+  .admissions-ledger .data-table tbody tr > :is(th,td) {
+    padding:0;
+    border:0;
+    background:none;
+  }
+  .admissions-ledger .data-table tbody tr.is-pinned {background:color-mix(in srgb, var(--color-selection) 28%, transparent)}
+  .admissions-ledger .data-table tbody tr:hover > :is(td,th),
+  .admissions-ledger .data-table tbody tr.is-pinned > :is(td,th) {background:none}
+  .admissions-ledger .admissions-ledger-programme {grid-area:programme}
+  .admissions-ledger .admissions-ledger-pin {grid-area:pin}
+  .admissions-ledger .admissions-ledger-context {grid-area:context}
+  .admissions-ledger .admissions-ledger-reference {grid-area:reference}
+  .admissions-ledger .admissions-ledger-comparison {grid-area:comparison}
+  .admissions-ledger .admissions-ledger-sources {grid-area:sources}
+  .admissions-ledger-unit {display:block;margin-bottom:3px;color:var(--muted);font:400 11px/1.45 var(--font)}
+}
+@media(max-width:980px) {
+  .admissions-workspace .admissions-insight {grid-template-columns:minmax(0,1fr)}
+  .admissions-workspace .admissions-primary-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:690px) {
+  .admissions-masthead {grid-template-columns:minmax(0,1fr);min-height:0}
+  .admissions-masthead-copy {gap:11px;padding:22px}
+  .admissions-masthead-copy h2 {max-width:22ch}
+  .admissions-masthead-plate {height:100px;border-inline-start:0;border-top:1px solid var(--admissions-rule);background-position:center, center 46%, center}
+  .admissions-workspace .admissions-controls {grid-template-columns:minmax(0,1fr)}
+  .admissions-workspace .admissions-control-actions {grid-column:1;justify-content:start}
+}
+@media(max-width:400px) {
+  .admissions-masthead {grid-template-columns:minmax(0,2.55fr) minmax(0,1fr)}
+  .admissions-masthead-copy {padding:16px;gap:8px}
+  .admissions-masthead-copy h2 {font-size:clamp(26px,7.5vw,34px)}
+  .admissions-masthead-copy p {font-size:12px}
+  .admissions-masthead-copy .admissions-masthead-note {padding-top:8px;margin-top:2px}
+  .admissions-masthead-plate {height:100%;border-top:0;border-inline-start:1px solid var(--admissions-rule)}
+  .admissions-workspace .admissions-insight-counts {gap:13px}
+  .admissions-workspace .admissions-insight-counts > span {padding-inline-start:8px}
+}
