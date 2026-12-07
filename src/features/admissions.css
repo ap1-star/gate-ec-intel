@@ -211,7 +211,7 @@
 @media(max-width:1100px){.admissions-insight{grid-template-columns:1fr;gap:20px}.admissions-insight-counts{gap:32px}.admissions-insight-counts>span{max-width:none;flex-direction:row;align-items:baseline;gap:8px}.admissions-insight-counts strong{font-size:23px}.admissions-primary-fields{grid-template-columns:1fr 1fr}.admissions-control-title{display:block}.admissions-control-title p{max-width:none}.admissions-secondary-fields{grid-template-columns:1fr 1fr}.admissions-secondary-fields>.admissions-field:first-child{grid-column:1/-1}}
 @media(max-width:650px){.admissions-controls{padding:18px;gap:15px}.admissions-primary-fields{gap:14px}.admissions-primary-fields .admissions-field>input.admissions-candidate-input{height:52px;min-height:52px;font-size:26px}.admissions-primary-fields .admissions-field>select{font-size:12px;padding:9px}.admissions-control-actions{flex-wrap:wrap}.admissions-control-actions>span{width:100%;margin-bottom:3px}.admissions-control-actions>.button{flex:1}.admissions-secondary-fields{grid-template-columns:1fr}.admissions-insight-counts{flex-wrap:wrap;gap:14px 22px}.admissions-insight-counts>span{font-size:10px}.admissions-insight h2{font-size:23px}.admissions-refinements>summary>span,.admissions-chart-drawer>summary>span,.admissions-comparison-drawer>summary>span{display:block;margin:3px 0 0}.admissions-institute-index{grid-template-columns:1fr}.admissions-institute-option{padding:12px 15px}.admissions-institute-option span{margin-top:3px}.admissions-results .admissions-section-head{align-items:flex-start}.admissions-results .segmented-control{width:auto}}
 
-/* Admissions uses a printed prospectus hierarchy: image, comparison controls, evidence ledger. */
+/* Admissions uses an editorial hierarchy with an interactive cutoff distribution and evidence ledger. */
 .admissions-workspace {
   --admissions-display: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --admissions-paper: color-mix(in srgb, var(--color-surface-signature) 90%, var(--chart-series-8));
@@ -265,15 +265,6 @@
   border-top:1px solid var(--admissions-rule);
   color:var(--muted);
   font-size:12px;
-}
-.admissions-masthead-plate {
-  min-width:0;
-  height:100%;
-  border-inline-start:1px solid var(--admissions-rule);
-  background:
-    linear-gradient(15deg, color-mix(in srgb, var(--canvas) 24%, transparent), transparent 68%),
-    url("aurora-admissions.webp") 52% 46% / cover no-repeat,
-    linear-gradient(130deg, var(--surface-raised) 25%, var(--admissions-paper) 25% 52%, var(--surface) 52%);
 }
 .admissions-workspace .admissions-controls {
   display:grid;
@@ -476,17 +467,86 @@
   .admissions-masthead {grid-template-columns:minmax(0,1fr);min-height:0}
   .admissions-masthead-copy {gap:11px;padding:22px}
   .admissions-masthead-copy h2 {max-width:22ch}
-  .admissions-masthead-plate {height:100px;border-inline-start:0;border-top:1px solid var(--admissions-rule);background-position:center, center 46%, center}
   .admissions-workspace .admissions-controls {grid-template-columns:minmax(0,1fr)}
   .admissions-workspace .admissions-control-actions {grid-column:1;justify-content:start}
 }
 @media(max-width:400px) {
-  .admissions-masthead {grid-template-columns:minmax(0,2.55fr) minmax(0,1fr)}
   .admissions-masthead-copy {padding:16px;gap:8px}
   .admissions-masthead-copy h2 {font-size:clamp(26px,7.5vw,34px)}
   .admissions-masthead-copy p {font-size:12px}
   .admissions-masthead-copy .admissions-masthead-note {padding-top:8px;margin-top:2px}
-  .admissions-masthead-plate {height:100%;border-top:0;border-inline-start:1px solid var(--admissions-rule)}
   .admissions-workspace .admissions-insight-counts {gap:13px}
   .admissions-workspace .admissions-insight-counts > span {padding-inline-start:8px}
+}
+.admissions-workspace,.atlas-workspace[data-atlas-route="opportunities"]{container:admission-width / inline-size}
+/* One scale links the institute extracts and the imported historical rounds.
+   The height of each column encodes the filtered number of source records. */
+.cutoff-spectrum {
+ --spectrum-ink:color-mix(in srgb,var(--text) 46%,#be8b63);
+ --spectrum-gold:color-mix(in srgb,var(--text) 42%,#d59963);
+ --spectrum-line:color-mix(in srgb,var(--border) 72%,#a77c5c);
+ min-width:0;
+ margin:0;
+ padding:clamp(17px,2.5vw,32px);
+ display:flex;
+ flex-direction:column;
+ justify-content:center;
+ gap:13px;
+ border-inline-start:1px solid var(--spectrum-line);
+ background:linear-gradient(125deg,color-mix(in srgb,var(--surface-raised) 90%,#ad8266),var(--surface));
+ color:var(--text);
+}
+.cutoff-spectrum [hidden]{display:none!important}
+.cutoff-spectrum figcaption {display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;line-height:1.15}
+.cutoff-spectrum figcaption>span {width:100%;font:500 11px/1.4 var(--font);color:var(--secondary)}
+.cutoff-spectrum figcaption>strong {font:500 clamp(23px,3.1vw,38px)/1.05 var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.055em}
+.cutoff-spectrum figcaption>small {color:var(--secondary);font:400 12px/1.4 var(--font)}
+.cutoff-spectrum-field {
+ position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+ height:clamp(62px,6.3vw,95px);border-block-end:1px solid var(--spectrum-line);
+ background:repeating-linear-gradient(to top,transparent 0 calc(50% - 1px),var(--border-soft) calc(50% - 1px) 50%);
+}
+.cutoff-spectrum-band {
+ appearance:none;position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;
+ gap:clamp(1px,.23vw,3px);padding:4px 1px 0;margin:0;border:0;
+ border-radius:2px 2px 0 0;min-width:0;min-height:44px;cursor:pointer;background:transparent;
+}
+.cutoff-spectrum-band:hover,.cutoff-spectrum-band[aria-pressed=true] {background:color-mix(in srgb,var(--spectrum-ink) 16%,transparent)}
+.cutoff-spectrum-band:is(:focus-visible,:hover):after {
+ content:attr(data-band-hint);position:absolute;bottom:calc(100% + 3px);left:50%;
+ transform:translateX(-50%);z-index:3;pointer-events:none;white-space:nowrap;
+ padding:4px 7px;border:1px solid var(--spectrum-line);border-radius:3px;
+ background:var(--surface);color:var(--text);font:500 10px/1.3 var(--font);
+}
+.cutoff-spectrum-band:first-child:after {left:0;transform:none}
+.cutoff-spectrum-band:last-of-type:after {left:auto;right:0;transform:none}
+.cutoff-spectrum-band:focus-visible {outline:2px solid var(--accent);outline-offset:2px;z-index:2}
+.cutoff-spectrum-band i {
+ display:block;height:var(--bar-height);border-radius:2px 2px 0 0;
+ background:linear-gradient(to top,color-mix(in srgb,var(--spectrum-gold) 50%,var(--surface)),var(--spectrum-gold));
+ box-shadow:inset 1px 1px 0 color-mix(in srgb,var(--text) 22%,transparent);
+ transition:height 280ms cubic-bezier(.2,.72,.2,1),background-color 160ms;
+}
+.cutoff-spectrum-band:is(:hover,[aria-pressed=true]) i {background:var(--spectrum-ink)}
+.cutoff-spectrum-marker {
+ position:absolute;top:-3px;bottom:0;width:2px;background:var(--text);pointer-events:none;
+ box-shadow:0 0 0 1px var(--surface);transform:translateX(-50%);
+ transition:left 200ms cubic-bezier(.2,.72,.2,1);
+}
+.cutoff-spectrum-marker:before {content:"";position:absolute;top:-2px;left:-3px;width:8px;height:8px;border-radius:50%;background:var(--text);box-shadow:0 0 0 2px var(--surface)}
+.cutoff-spectrum-axis {display:flex;justify-content:space-between;direction:ltr;margin-top:5px;font:400 10px/1.35 var(--mono);color:var(--muted)}
+.cutoff-spectrum-caption {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 9px;color:var(--secondary);font:400 11px/1.45 var(--font)}
+.cutoff-spectrum-caption strong {font:500 11px/1.45 var(--mono);color:var(--text)}
+.cutoff-spectrum-caption strong:before {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;background:currentColor;vertical-align:1px}
+@container admission-width (max-width:710px){
+ .admissions-masthead,.atlas-workspace .atlas-admissions-masthead {grid-template-columns:minmax(0,1fr);min-height:0}
+ .admissions-masthead-copy {padding:18px;gap:9px}
+ .cutoff-spectrum {border-inline-start:0;border-block-start:1px solid var(--spectrum-line);padding:14px 18px;gap:8px}
+ .cutoff-spectrum figcaption {gap:5px 7px}
+ .cutoff-spectrum figcaption>span {width:auto;flex:1 0 45%}
+ .cutoff-spectrum figcaption>strong {font-size:21px}
+ .cutoff-spectrum-field {height:58px}
+}
+@media(prefers-reduced-motion:reduce){
+ .cutoff-spectrum-marker,.cutoff-spectrum-band i {transition:none}
 }

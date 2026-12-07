@@ -47,6 +47,30 @@ export function rankHandoff(result){
   psu:{score:result.score,category:result.category,scoreBasis:'model_approximation'}};
 }
 
+// Plot the same model on a logarithmic AIR axis. The active point uses the
+// exact prediction, including between the sampled points of the model curve.
+function flowProfile(year,category,toughness,items){
+ const support=rankInputSupport(year),curve=cachedCurve(year,category,toughness);
+ const left=10,right=470,top=9,bottom=121;
+ const x=marks=>left+(marks-support.minimum)/(support.maximum-support.minimum)*(right-left);
+ const maximum=Math.max(10,...curve.map(row=>row.rank));
+ const y=rank=>top+(bottom-top)*Math.log10(Math.max(1,rank))/Math.log10(maximum);
+ const coordinate=value=>Number(value.toFixed(2));
+ const position=result=>({x:coordinate(x(result.marks)),y:coordinate(y(result.rank))});
+ const points=new Map(curve.map(row=>[row.marks,row]));
+ const markers=items.filter(item=>item.result).map(({id,result})=>{
+  points.set(result.marks,result);
+  return {id,...position(result),rank:result.rank,marks:result.marks};
+ });
+ const line=[...points.values()].sort((a,b)=>a.marks-b.marks).map((point,index)=>{
+  const pos=position(point);
+  return (index?'L':'M')+pos.x+' '+pos.y;
+ }).join(' ');
+ const {categoryCutoff:cutoff,categoryLabel}=predictRank({year,category,marks:support.minimum,toughness:Number(year)===2027?toughness:0});
+ return {support,line,area:line+' L'+right+' 136 L'+left+' 136 Z',markers,cutoff,categoryLabel,
+  cutoffX:cutoff>=support.minimum&&cutoff<=support.maximum?coordinate(x(cutoff)):null};
+}
+
 export function createRankWorkspace(bridge){
  const {C,icon}=bridge,E=C.escape;
  const fresh=()=>({year:'2025',category:'GEN',toughness:'0',scenarios:[{id:'A',marks:''}],active:'A',referenceYear:'',params:null,message:'',saving:false,revision:0,chartWidth:760});
@@ -94,18 +118,46 @@ export function createRankWorkspace(bridge){
   const result=item?.result;
   return '<span>Estimated AIR</span><strong>'+(result?number(result.rank):'—')+'</strong>';
  }
+ function liquidProfile(items){
+  let model;
+  try{model=flowProfile(state.year,state.category,state.toughness,items);}
+  catch{return '<p class="rank-context">The marks profile is unavailable for these settings.</p>';}
+  const {support,markers,cutoff,categoryLabel}=model,selected=markers.find(marker=>marker.id===state.active);
+  const gap=selected?Math.round((selected.marks-cutoff)*100)/100:null;
+  const cutoffLabel=(Number(state.year)===2027?'Scenario cutoff':'Qualifying cutoff')+' · '+categoryLabel+' '+number(cutoff,2);
+  const caption=gap===null?'Select marks on the profile':gap===0?'At the cutoff':number(Math.abs(gap),2)+' marks '+(gap>0?'above':'below')+' cutoff';
+  const label='Adjust Scenario '+state.active+' marks on the '+state.year+' rank profile';
+  const pointer=marker=>'translate('+marker.x+'px,'+marker.y+'px)';
+  return '<figure class="rank-flow" data-rank-flow><figcaption><span class="rank-flow-title">Marks profile <small>'+E(state.year)+'</small></span><span class="rank-flow-gap">'+E(caption)+'</span></figcaption>'+
+   '<div class="rank-flow-stage"><svg viewBox="0 0 480 136" preserveAspectRatio="none" aria-hidden="true" focusable="false">'+
+   '<defs><linearGradient id="rankFlowBody" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop class="rank-flow-glint"/><stop class="rank-flow-pigment" offset=".48"/><stop class="rank-flow-depth" offset="1"/></linearGradient><radialGradient id="rankFlowLight"><stop class="rank-flow-glint" stop-opacity=".86"/><stop class="rank-flow-pigment" offset="1" stop-opacity="0"/></radialGradient><clipPath id="rankFlowBasin"><path d="'+model.area+'"/></clipPath><path id="rankFlowEdge" d="'+model.line+'"/></defs>'+
+   '<g class="rank-flow-grid"><path d="M10 9H470 M10 46H470 M10 84H470 M10 121H470"/></g>'+
+   '<g clip-path="url(#rankFlowBasin)"><rect class="rank-flow-base" width="480" height="136"/>'+
+   '<g class="rank-flow-wash" style="clip-path:inset(0 '+(100-(selected?.x??0)/480*100)+'% 0 0)"><rect width="480" height="136" fill="url(#rankFlowBody)"/>'+
+   '<g class="rank-flow-ridges">'+[6,14,25,39,56,78].map(offset=>'<use href="#rankFlowEdge" transform="translate(0 '+offset+')"/>').join('')+'</g>'+
+   (selected?'<ellipse class="rank-flow-light" style="transform:'+pointer(selected)+'" rx="91" ry="43" fill="url(#rankFlowLight)"/>':'')+'</g></g>'+
+   '<use class="rank-flow-outline" href="#rankFlowEdge"/>'+
+   (model.cutoffX===null?'':'<path class="rank-flow-cutoff" d="M'+model.cutoffX+' 3V136"/>')+
+   markers.filter(marker=>marker!==selected).map(marker=>'<g class="rank-flow-peer" style="transform:'+pointer(marker)+';'+scenarioColor(marker.id)+'"><circle r="4"/><title>Scenario '+marker.id+' · AIR '+number(marker.rank)+'</title></g>').join('')+
+   (selected?'<g class="rank-flow-cursor" style="transform:translateX('+selected.x+'px)"><path d="M0 0V136"/></g><g class="rank-flow-bead" style="transform:'+pointer(selected)+'"><circle r="9"/><circle r="3.5"/></g>':'')+
+   '</svg><input type="range" class="rank-flow-control" data-rank-field="flow" min="'+support.minimum+'" max="'+support.maximum+'" step="0.01" value="'+(selected?.marks??support.minimum)+'" aria-label="'+E(label)+'" aria-valuetext="'+E(selected?number(selected.marks,2)+' marks, estimated AIR '+number(selected.rank):'Choose marks on the profile')+'"></div>'+
+   '<div class="rank-flow-axis"><span>'+support.minimum+' marks</span><span class="rank-flow-hint">↔ Drag to change marks</span><span>'+support.maximum+' marks</span></div>'+
+   '<div class="rank-flow-key"><span><i></i>'+E(cutoffLabel)+'</span><span>Higher curve = lower AIR · log scale</span></div>'+
+   (markers.length>1?'<div class="rank-flow-scenarios">'+markers.map(marker=>'<span style="'+scenarioColor(marker.id)+'"><i></i>'+marker.id+' · '+number(marker.marks,2)+' marks</span>').join('')+'</div>':'')+'</figure>';
+ }
  function resultHtml(item=activeEvaluation()){
   const result=item?.result;
   const heading='<h2 id="rank-estimate-title" class="rank-eyebrow">Estimated all-India rank</h2>';
-  if(!result)return '<div class="rank-result-hero rank-empty-result">'+heading+'<p class="rank-empty-number" aria-hidden="true">—</p><h3>'+(item?.error?'This scenario is outside the supported inputs':'Enter a marks scenario')+'</h3><p>'+(item?.error?'Correct the highlighted input to calculate an estimate.':'Enter marks or try an example to see your estimate.')+'</p><p class="rank-live-message" role="status">'+E(state.message)+'</p></div>';
+  const flow=liquidProfile(evaluations());
+  if(!result)return '<div class="rank-result-hero rank-empty-result">'+heading+'<p class="rank-empty-number" aria-hidden="true">—</p><h3>'+(item?.error?'This scenario is outside the supported inputs':'Enter a marks scenario')+'</h3><p>'+(item?.error?'Correct the highlighted input to calculate an estimate.':'Drag the profile or enter marks to see your estimate.')+'</p><p class="rank-live-message" role="status">'+E(state.message)+'</p></div>'+flow;
   const support=rankInputSupport(state.year),span=support.maximum-support.minimum,low=Math.max(support.minimum,result.marks-.75),high=Math.min(support.maximum,result.marks+.75);
   const at=value=>(value-support.minimum)/span*100;
   return '<div class="rank-result-hero">'+heading+'<strong class="career-rank-number rank-primary-number">'+number(result.rank)+'</strong>'+
-   '<p class="rank-entered-context">Scenario '+E(state.active)+' · '+number(result.marks,2)+' marks · '+result.year+' · '+E(result.categoryLabel)+'</p><span class="career-evidence-label">'+E(result.evidenceLabel)+'</span></div>'+
+   '<p class="rank-entered-context">Scenario '+E(state.active)+' · '+number(result.marks,2)+' marks · '+result.year+' · '+E(result.categoryLabel)+'</p><span class="career-evidence-label">'+E(result.evidenceLabel)+'</span></div>'+flow+
    '<dl class="rank-result-statistics"><div><dt>Estimated GATE score</dt><dd>'+number(result.score)+' <small>/ 1000</small></dd></div><div><dt>±0.75-mark sensitivity</dt><dd>'+number(result.lowRank)+'–'+number(result.highRank)+'</dd></div><div><dt>'+E(result.categoryLabel)+' qualifying marks</dt><dd>'+number(result.categoryCutoff,2)+' <small>/ 100</small></dd></div></dl>'+
    '<div class="rank-sensitivity"><div class="rank-sensitivity-track" aria-hidden="true"><span class="rank-sensitivity-band" style="left:'+at(low)+'%;width:'+Math.max(.5,at(high)-at(low))+'%"></span><span class="rank-sensitivity-pin" style="left:'+at(result.marks)+'%"></span></div><div class="rank-sensitivity-labels"><span>'+number(low,2)+' marks</span><span>Centre '+number(result.marks,2)+'</span><span>'+number(high,2)+' marks</span></div>'+
    '<p class="rank-context">Sensitivity measures how the estimate responds to changes in marks.</p></div>'+
-   '<div class="career-qualification '+(result.qualifies?'is-qualified':'is-below-reference')+'">'+icon(result.qualifies?'circle-check':'circle-alert')+'<span>'+(result.qualifies?'At/above':'Below')+' the supplied historical qualifying-mark reference</span></div>'+
+   '<div class="career-qualification '+(result.qualifies?'is-qualified':'is-below-reference')+'">'+icon(result.qualifies?'circle-check':'circle-alert')+'<span>'+(result.qualifies?'At/above':'Below')+' the '+(result.year===2027?'hypothetical':'supplied historical')+' qualifying-mark reference</span></div>'+
    (result.scenarioDisclosure?'<p class="career-scenario-note">'+E(result.scenarioDisclosure)+'</p>':'')+
    '<div class="rank-result-actions"><button class="button career-primary" type="button" data-career-admission-link data-rank-action="admissions">Explore admissions '+icon('arrow-right')+'</button><button class="button" type="button" data-career-psu-link data-rank-action="psu">PSU references</button>'+
    (bridge.session()?.status==='authenticated'?'<button class="button rank-save-button" type="button" data-career-save-estimate data-rank-action="save" '+(state.saving?'disabled':'')+'>'+icon('bookmark')+(state.saving?'Saving…':'Save estimate')+'</button>':'<a class="text-link rank-save-link" href="#dashboard">Sign in to save '+icon('arrow-up-right')+'</a>')+'</div>'+
@@ -140,12 +192,23 @@ export function createRankWorkspace(bridge){
  }
  function render(careerLinks=''){
   loadParams();
-  return '<div class="career-workspace rank-workspace" data-rank-root data-rank-scenario="'+state.active+'"><div class="rank-workbench"><section class="rank-input-panel" aria-labelledby="rank-input-title">'+controls()+'</section><section class="rank-result-panel" aria-labelledby="rank-estimate-title"><div class="rank-liquid-art" aria-hidden="true"></div><span class="rank-result-pulse" data-rank-pulse aria-hidden="true"></span><div class="rank-result-content" data-rank-region="result">'+resultHtml()+'</div></section></div>'+
+  const programmeParams=rankHandoff(activeEvaluation()?.result)?.admissions??{};
+  const journey=typeof careerLinks==='function'?careerLinks(programmeParams):careerLinks;
+  return '<div class="career-workspace rank-workspace" data-rank-root data-rank-scenario="'+state.active+'"><div class="rank-workbench"><section class="rank-result-panel" aria-labelledby="rank-estimate-title"><span class="rank-result-pulse" data-rank-pulse aria-hidden="true"></span><div class="rank-result-content" data-rank-region="result">'+resultHtml()+'</div></section><section class="rank-input-panel" aria-labelledby="rank-input-title">'+controls()+'</section></div>'+
    '<section class="rank-scenarios-section" aria-labelledby="rankScenariosTitle"><div class="rank-section-heading"><h2 id="rankScenariosTitle">Compare scenarios</h2><p>Same reference year and category. Rank differences are measured against Scenario A.</p></div><div class="rank-scenario-grid" data-rank-region="scenarios">'+scenarioCards()+'</div></section>'+
    '<section class="panel rank-relationship-panel"><div class="panel-head"><div><h2>Marks to estimated AIR</h2><p class="panel-description">Compare your scenarios with a reference year.</p></div><div class="rank-reference-control">'+select('referenceYear','Overlay reference year',[['','No overlay'],...SUPPORTED_YEARS.filter(year=>String(year)!==state.year).slice().reverse().map(year=>[year,year+(year===2027?' · hypothetical':'')])],state.referenceYear)+'</div></div><div class="rank-plot-legend"><span><i class="rank-legend-model"></i>'+E(state.year)+' model</span><span><i class="rank-legend-reference"></i>Optional reference model</span><span><i class="rank-legend-scenario"></i>Scenario + marks sensitivity</span><span><i class="rank-legend-anchor"></i>Supplied AIR 1 reference</span></div><div class="rank-plot-host" data-rank-region="plot">'+plotHtml()+'</div><div class="panel-foot">The curve shows calculated estimates. Circle markers represent your scenarios, and the square is a supplied historical reference. Focus or hover on a marker for its values.</div></section>'+
    '<section class="rank-history-section"><div class="rank-section-heading"><h2>The same marks across years</h2></div><div data-rank-region="history">'+historyHtml()+'</div></section>'+
    '<details class="rank-methodology"><summary>'+icon('circle-help')+' Method, sensitivity and source evidence '+icon('chevron-down')+'</summary><div class="rank-method-grid"><div><h3>What the estimate means</h3><p>2023–2025 interpolate supplied report-derived bins. Earlier years use difficulty-matched anchors. Central AIR is the preserved integer estimate, not an official candidate result.</p>'+source(SOURCE_LINKS.gate2025,'Official 2025 report')+'</div><div><h3>What the range means</h3><p>±0.75 marks is applied by the existing engine to report marks sensitivity. This is not a confidence interval, admission probability or calibrated future forecast. Score /1000 is a model approximation, distinct from marks /100 and AIR.</p></div><div><h3>Coverage and limitations</h3><p>2026 uses a non-official reconstructed curve from 21 to 89.67 marks. 2027 toughness settings are hypothetical. Preserved inputs are not independently certified in this interface.</p>'+source(SOURCE_LINKS.gate,'Official archive')+'<small>Reference dataset: '+E(CAREER_DATA_VERSION)+'</small></div></div></details>'+
-   '<div class="rank-next-actions"><a class="text-link" href="#admissions">Find programmes by GATE score '+icon('arrow-right')+'</a>'+careerLinks+'</div><p class="rank-sr-only" data-rank-announcement role="status" aria-live="polite" aria-atomic="true"></p></div>';
+   '<div class="rank-next-actions"><a class="text-link" data-rank-programmes href="'+E(programmeHref('admissions',programmeParams))+'">Find programmes by GATE score '+icon('arrow-right')+'</a>'+journey+'</div><p class="rank-sr-only" data-rank-announcement role="status" aria-live="polite" aria-atomic="true"></p></div>';
+ }
+ function programmeHref(route,params){
+  const query=new URLSearchParams(params).toString();
+  return '#'+route+(query?'?'+query:'');
+ }
+ function syncProgrammeLinks(element,result){
+  const params=rankHandoff(result)?.admissions??{};
+  element.querySelector('[data-rank-programmes]')?.setAttribute('href',programmeHref('admissions',params));
+  element.querySelector('[data-career-step="opportunities"]')?.setAttribute('href',programmeHref('opportunities',params));
  }
  function setRegion(name,html){const node=root()?.querySelector?.('[data-rank-region="'+name+'"]');if(node&&node.innerHTML!==html)node.innerHTML=html;}
  function flashResult(){
@@ -161,13 +224,13 @@ export function createRankWorkspace(bridge){
   // Keep the live result nodes mounted: replacing them on every input restarts
   // entrance motion and can disturb browser scroll anchoring during a drag.
   const hasResult=Boolean(item?.result);
-  if(!numberNode||!hasResult||!doc()?.createElement){
+  if((!numberNode&&!panel.querySelector?.('[data-rank-flow]'))||!doc()?.createElement){
    setRegion('result',html);
    if(!numberNode&&hasResult)flashResult();
    else if(!hasResult){resultAnimation?.cancel?.();resultAnimation=null;}
    return;
   }
-  const previous=numberNode.textContent,template=doc().createElement('template');template.innerHTML=html;
+  const previous=numberNode?.textContent,template=doc().createElement('template');template.innerHTML=html;
   function reconcile(parent,next){
    const current=[...parent.childNodes],desired=[...next.childNodes];
    for(let index=0;index<Math.max(current.length,desired.length);index++){
@@ -183,7 +246,9 @@ export function createRankWorkspace(bridge){
    }
   }
   reconcile(panel,template.content);
-  if(numberNode.textContent!==previous)flashResult();
+  const flow=panel.querySelector('[data-rank-field="flow"]');
+  if(flow){const marks=String(item?.result?.marks??rankInputSupport(state.year).minimum);if(flow.value!==marks)flow.value=marks;}
+  if(hasResult&&panel.querySelector('.rank-primary-number')?.textContent!==previous)flashResult();
  }
  function syncInputs(current=activeEvaluation()){
   const element=root();if(!element)return;
@@ -212,6 +277,7 @@ export function createRankWorkspace(bridge){
  function refresh({fullPlot=false,focusScenario=false}={}){
   const element=root();if(!element){bridge.render();return;}
   const items=evaluations(),current=items.find(item=>item.id===state.active);
+  syncProgrammeLinks(element,current?.result);
   syncInputs(current);setRegion('tabs',scenarioTabs());updateResult(current);setRegion('preview',quickPreview(current));setRegion('scenarios',scenarioCards(items));setRegion('history',historyHtml(current));
   setRegion('error',validationHtml(current));
   if(fullPlot)setRegion('plot',plotHtml());else updateMarkers();
@@ -233,12 +299,12 @@ export function createRankWorkspace(bridge){
   if(element!==observedRoot){resizeObserver?.disconnect();observedRoot=element;if(typeof globalThis.ResizeObserver==='function'&&plot){resizeObserver=new ResizeObserver(entries=>{if(root()!==element)return;const next=Math.max(280,Math.round(entries[0].contentRect.width));if(Math.abs(next-state.chartWidth)>1){state.chartWidth=next;setRegion('plot',plotHtml());}});resizeObserver.observe(plot);}}
  }
  function handleInput(event){
-  const target=event.target;if(!target?.dataset?.rankField||!['marks','slider'].includes(target.dataset.rankField))return false;
+  const target=event.target;if(!target?.dataset?.rankField||!['marks','slider','flow'].includes(target.dataset.rankField))return false;
   active().marks=target.value;active().inputError=target.validity?.badInput?'Enter a numeric marks value.':'';state.message='';state.revision++;schedule();return true;
  }
  function handleChange(event){
   const field=event.target?.dataset?.rankField;if(!field)return false;
-  if(['marks','slider'].includes(field))return handleInput(event);
+  if(['marks','slider','flow'].includes(field))return handleInput(event);
   if(!['year','category','toughness','referenceYear'].includes(field))return false;
   state[field]=event.target.value;state.message='';state.revision++;
   if(field==='referenceYear'){refresh({fullPlot:true});return true;}

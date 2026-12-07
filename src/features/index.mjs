@@ -53,7 +53,8 @@ async function refreshSession(force=false){
  refreshing=task;
  try{return await task;}finally{if(refreshing===task)refreshing=null;}
 }
-const bridge={...base,params,navigate,api,session:()=>session,refreshSession:()=>refreshSession(true),loadAtlas:createAtlasLoader()};
+const bridge={...base,params,navigate,api,session:()=>session,refreshSession:()=>refreshSession(true),loadAtlas:createAtlasLoader(),
+ enteringRoute:route=>host?.lastRoute!=null&&host.lastRoute!==route};
 const career=createCareerFeature(bridge),atlas=createAtlasFeature(bridge),personal=createPersonalFeature(bridge),pyq=createPyqFeature(bridge),recruitment=createRecruitmentFeature(bridge);
 const study=createStudyPlannerFeature(bridge);window.TerminalStudyView=study;
 const preparation=createPreparationHomeFeature(bridge,personal);

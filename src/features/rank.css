@@ -3,16 +3,17 @@
   display:grid;
   grid-template-columns:minmax(0,1fr);
   gap:clamp(18px,2.5vw,34px);
-  --rank-a:var(--color-text);
-  --rank-b:var(--chart-series-3);
+  --rank-a:var(--chart-series-2);
+  --rank-b:var(--chart-series-4);
   --rank-c:var(--chart-series-6);
-  --rank-current:var(--rank-b);
+  --rank-current:var(--rank-a);
   --rank-curve:var(--chart-series-3);
   --rank-reference:color-mix(in srgb,var(--chart-series-1) 45%,var(--secondary));
   --rank-edge:color-mix(in srgb,var(--text) 13%,var(--border));
   --rank-frost:color-mix(in srgb,var(--text) 6%,var(--surface));
   --rank-matte:color-mix(in srgb,var(--surface) 84%,var(--canvas));
 }
+.rank-workspace[data-rank-scenario="B"] {--rank-current:var(--rank-b)}
 .rank-workspace[data-rank-scenario="C"] {--rank-current:var(--rank-c)}
 .rank-workspace>*,.rank-workbench>*,.rank-history-section {min-width:0;max-width:100%}
 .rank-section-heading {
@@ -59,22 +60,41 @@
     radial-gradient(ellipse 74% 56% at 78% 12%,color-mix(in srgb,var(--rank-curve) 11%,transparent),transparent),
     var(--rank-matte);
 }
-.rank-liquid-art {
-  position:absolute;
-  z-index:-1;
-  inset:0 -5% auto auto;
-  width:72%;
-  height:clamp(12rem,64cqi,20rem);
-  pointer-events:none;
-  background:url('aurora-liquid.webp') 55% 45% / cover no-repeat;
-  mask-image:radial-gradient(ellipse at 65% 42%,black 17%,transparent 71%);
-  mix-blend-mode:screen;
-}
-[data-theme="porcelain"] .rank-liquid-art {
-  filter:invert(1) grayscale(.4);
-  mix-blend-mode:multiply;
-  opacity:.62;
-}
+.rank-flow {margin:0 0 18px;min-width:0;color:var(--rank-current)}
+.rank-flow figcaption,.rank-flow-key,.rank-flow-axis {display:flex;align-items:baseline;justify-content:space-between;gap:5px 12px;flex-wrap:wrap}
+.rank-flow figcaption {margin:0 0 10px}
+.rank-flow-title {font:600 14px/1.4 var(--font);color:var(--text)}
+.rank-flow-title small {margin-left:5px;color:var(--muted);font:400 11px var(--mono)}
+.rank-flow-gap {font:550 12px/1.4 var(--font);color:var(--text);font-variant-numeric:tabular-nums}
+.rank-flow-stage {position:relative;isolation:isolate;overflow:hidden;height:clamp(80px,24cqi,150px);border-block:1px solid var(--border-soft);background:linear-gradient(0deg,color-mix(in srgb,var(--rank-current) 5%,transparent),transparent)}
+.rank-flow-stage>svg {display:block;width:100%;height:100%;overflow:visible}
+.rank-flow-grid {fill:none;stroke:var(--chart-grid);stroke-dasharray:1 7}
+.rank-flow-base {fill:var(--rank-current);opacity:.13}
+.rank-flow-glint {stop-color:var(--chart-series-6)}
+.rank-flow-pigment {stop-color:var(--rank-current)}
+.rank-flow-depth {stop-color:color-mix(in srgb,var(--chart-series-4) 50%,var(--surface))}
+.rank-flow-wash {transition:clip-path 145ms ease-out}
+.rank-flow-ridges {fill:none;stroke:var(--rank-matte);stroke-width:1.3;opacity:.48}
+.rank-flow-outline {fill:none;stroke:color-mix(in srgb,var(--rank-current) 80%,var(--text));stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.rank-flow-cutoff {fill:none;stroke:var(--chart-series-1);stroke-width:1.8;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.rank-flow-cursor,.rank-flow-bead,.rank-flow-peer,.rank-flow-light {transition:transform 145ms ease-out}
+.rank-flow-cursor path {fill:none;stroke:var(--text);stroke-width:1;opacity:.64;vector-effect:non-scaling-stroke}
+.rank-flow-bead circle:first-child {fill:var(--rank-current);stroke:var(--rank-current);fill-opacity:.28;stroke-opacity:.56}
+.rank-flow-bead circle:last-child {fill:var(--text);stroke:var(--surface);stroke-width:1.5}
+.rank-flow-peer circle {fill:var(--surface);stroke:var(--scenario-color);stroke-width:2}
+.rank-flow-control {position:absolute;inset:0 auto 0 2.083333%;box-sizing:border-box;appearance:none;width:95.833334%;height:100%;min-height:44px;margin:0;padding:0;border:0;border-radius:0;background:transparent;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.rank-flow-control::-webkit-slider-runnable-track {height:100%;background:transparent}
+.rank-flow-control::-webkit-slider-thumb {appearance:none;width:1px;height:100%;background:transparent}
+.rank-flow-control::-moz-range-thumb {width:1px;height:100%;border:0;background:transparent}
+.rank-flow-stage:has(.rank-flow-control:focus-visible) {outline:2px solid var(--color-focus);outline-offset:2px}
+.rank-flow-axis {margin:5px 2% 0;color:var(--muted);font:400 11px var(--mono)}
+.rank-flow-hint {font:500 11px/1.4 var(--font);color:var(--secondary)}
+.rank-flow-key {margin-top:10px;color:var(--secondary);font:400 11px/1.45 var(--font)}
+.rank-flow-key>span:first-child {display:inline-flex;align-items:center;gap:5px}
+.rank-flow-key i {width:11px;border-top:2px dashed var(--chart-series-1)}
+.rank-flow-scenarios {display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:7px;color:var(--secondary);font:400 11px/1.45 var(--mono)}
+.rank-flow-scenarios span {display:inline-flex;align-items:center;gap:5px}
+.rank-flow-scenarios i {width:7px;height:7px;border:1.5px solid var(--scenario-color);border-radius:50%}
 .rank-result-pulse {
   position:absolute;
   z-index:-1;
@@ -278,10 +298,10 @@
   justify-content:center;
   align-items:flex-start;
   gap:8px;
-  min-height:clamp(14rem,50cqi,18rem);
-  padding-block:10px 24px;
+  min-height:clamp(10rem,31cqi,12rem);
+  padding-block:6px 16px;
 }
-.rank-empty-result {min-height:clamp(17rem,55cqi,25rem)}
+.rank-empty-result {justify-content:flex-start}
 .rank-empty-result h3 {margin:0;font:550 clamp(21px,5cqi,30px)/1.18 var(--font);letter-spacing:-.045em}
 .rank-empty-result p,.rank-entered-context {max-width:34ch;margin:0;color:var(--secondary);font-size:13px;line-height:1.55}
 .rank-result-hero .career-evidence-label {
@@ -477,11 +497,10 @@
   .rank-result-statistics {grid-template-columns:minmax(0,1fr);gap:7px}
   .rank-result-statistics>div {display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0;border:0}
   .rank-result-statistics dd {margin:0;text-align:right}
-  .rank-liquid-art {opacity:.76}
 }
 @media(max-width:850px) {
-  .rank-workbench {grid-template-areas:"inputs" "estimate";grid-template-columns:minmax(0,1fr)}
-  .rank-input-panel {border-inline-start:0;border-bottom:1px solid var(--border)}
+  .rank-workbench {grid-template-areas:"estimate" "inputs";grid-template-columns:minmax(0,1fr)}
+  .rank-input-panel {border-inline-start:0;border-top:1px solid var(--border)}
   .rank-quick-preview {
     display:flex;
     align-items:center;

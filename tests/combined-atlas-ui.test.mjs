@@ -145,3 +145,27 @@ test('rank scenario handoff keeps model score provenance until the candidate act
 test('conflicting contexts retain multiple original source links and original notes',async()=>{
  const payload=data();payload.opportunities[0].conflict=true;payload.opportunities[0].note='Application minimum only';payload.opportunities[0].evidence=[{sourceUrl:'https://example.test/alternative.pdf',evidenceLabel:'Alternative official reference'}];const app=fixture({payload});await app.feature.load('opportunities');assert.match(app.feature.renderers.opportunities(),/Conflicting source references/);await app.feature.handleClick(click('detail',{atlasId:'o1'}));const html=app.feature.renderers.opportunities();assert.match(html,/no silent winner/);assert.match(html,/alternative\.pdf/);assert.match(html,/Application minimum only/);
 });
+
+test('Atlas bands use GATE closing scores, include the upper boundary and scope the export',async()=>{
+ const payload=data();
+ payload.opportunities=[
+  opportunity('boundary',{closingScore:1000}),opportunity('zero',{closingScore:0}),
+  opportunity('other-unit',{closingScore:850,metric:'air'}),opportunity('missing',{closingScore:null})
+ ];
+ const app=fixture({payload,query:'score=900&category=GEN&scoreBasis=model_approximation'});
+ await app.feature.load('opportunities');
+ const initial=app.feature.renderers.opportunities();
+ assert.match(initial,/data-spectrum-count>2</);
+ assert.match(initial,/Model score 900/);
+ await app.feature.handleClick(click('band',{cutoffBand:'4'}));
+ const narrowed=app.feature.renderers.opportunities();
+ assert.match(narrowed,/1 record from 800 to 1000/);
+ assert.match(narrowed,/data-atlas-compare="boundary"/);
+ assert(!narrowed.includes('data-atlas-compare="other-unit"'));
+ await app.feature.handleClick(click('export'));
+ assert(app.downloads[0].text.includes('"boundary"'));assert(!app.downloads[0].text.includes('"zero"'));
+ app.feature.handleInput({target:{dataset:{atlasField:'score'},value:'0'}});
+ assert.match(app.feature.renderers.opportunities(),/Your score 0/);
+ await app.feature.handleClick(click('band',{cutoffBand:'4'}));
+ assert.match(app.feature.renderers.opportunities(),/data-atlas-compare="zero"/);
+});

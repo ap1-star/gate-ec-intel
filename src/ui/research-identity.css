@@ -1,4 +1,4 @@
-/* Research uses the chart palette and keeps the data surface separate from the artwork. */
+/* The research map uses the same chart palette and active scope as the workspace. */
 body[data-workspace="research"] {
   --research-accent:var(--chart-series-3);
   --research-edge:color-mix(in srgb,var(--research-accent) 21%,var(--border));
@@ -41,8 +41,7 @@ body[data-workspace="research"] .page-top {
   line-height:1.55;
 }
 .research-masthead-featured {
-  grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);
-  min-height:154px;
+  grid-template-columns:minmax(0,.94fr) minmax(292px,1.22fr);
   border:1px solid var(--research-edge);
   border-radius:15px;
   overflow:hidden;
@@ -58,12 +57,77 @@ body[data-workspace="research"] .page-top {
 .research-molecule {
   min-width:0;
   isolation:isolate;
+  margin:0;
+  padding:8px 14px 3px;
   border-left:1px solid var(--research-edge);
-  background-color:color-mix(in srgb,var(--research-accent) 9%,var(--surface-raised));
-  background-image:url("aurora-research.webp"),radial-gradient(ellipse at 60% 48%,color-mix(in srgb,var(--research-accent) 25%,transparent),transparent 70%);
-  background-position:center;
-  background-size:cover;
+  background:radial-gradient(ellipse at 48% 53%,color-mix(in srgb,var(--research-accent) 12%,transparent),transparent 68%),var(--canvas);
 }
+.research-molecule figcaption,.molecule-caption,.molecule-scope-actions,.molecule-measures {display:flex;align-items:center}
+.research-molecule figcaption,.molecule-caption {justify-content:space-between;gap:8px}
+.research-molecule figcaption strong {font:600 .9rem/1.2 var(--sans,sans-serif);color:var(--text)}
+.molecule-measures button,.molecule-scope-actions button {
+  min-height:44px;
+  min-width:44px;
+  border:0;
+  background:transparent;
+  color:var(--secondary);
+  cursor:pointer;
+  font:550 .71rem/1.2 var(--sans,sans-serif);
+}
+.molecule-measures button {padding:0 6px;position:relative}
+.molecule-measures button[aria-pressed="true"] {color:var(--text)}
+.molecule-measures button[aria-pressed="true"]::after {
+  content:"";position:absolute;bottom:6px;left:7px;right:7px;height:2px;background:var(--research-accent);
+}
+.molecule-stage {
+  height:190px;
+  position:relative;
+  background-image:radial-gradient(circle,color-mix(in srgb,var(--research-accent) 16%,transparent) .7px,transparent .9px);
+  background-size:17px 17px;
+}
+.molecule-stage>svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:var(--research-edge);stroke-width:1.15}
+.molecule-core,.molecule-node {position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center}
+.molecule-core {
+  z-index:1;left:50%;top:50%;align-content:center;width:68px;height:68px;border:1px solid var(--research-edge);
+  border-radius:50%;color:var(--text);background:radial-gradient(circle at 38% 25%,var(--research-surface),var(--canvas) 80%);
+  box-shadow:0 0 0 5px color-mix(in srgb,var(--research-accent) 5%,transparent),0 0 0 6px var(--research-edge);
+}
+.molecule-core strong {font:540 1.4rem/1.15 var(--mono);letter-spacing:-.065em;font-variant-numeric:tabular-nums}
+.molecule-core span {font:500 .56rem/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--secondary)}
+.molecule-node {
+  left:var(--node-x);top:var(--node-y);width:46px;height:44px;align-items:center;
+  border:0;padding:0;border-radius:8px;color:var(--text);background:transparent;cursor:pointer;
+}
+.molecule-node[aria-disabled="true"] {cursor:default}
+.molecule-orb {
+  grid-area:1/1;width:var(--diameter);height:var(--diameter);border-radius:50%;
+  background:radial-gradient(circle at 31% 25%,#fcffff 0%,color-mix(in srgb,var(--tint) 48%,#ecffff) 10%,var(--tint) 29%,color-mix(in srgb,var(--tint) 44%,#151d2e) 61%,color-mix(in srgb,var(--tint) 72%,#19233a) 82%,var(--tint) 100%);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tint) 74%,transparent),0 2px 4px #060b193a;
+  transition:filter .17s ease,transform .17s ease;
+}
+.molecule-code {
+  position:absolute;bottom:-2px;
+  padding:1px 3px;border-radius:3px;background:var(--canvas);color:var(--text);
+  font:600 .58rem/1 var(--mono);letter-spacing:.03em;
+}
+.molecule-node:is(:hover,:focus-visible) {z-index:2}
+.molecule-analysed .molecule-orb {outline:1px solid var(--research-accent);outline-offset:3px}
+.molecule-node:is(:hover,:focus-visible) .molecule-orb {filter:brightness(1.15);transform:scale(1.10)}
+.research-molecule button:focus-visible {outline:2px solid var(--research-accent);outline-offset:1px}
+.molecule-caption {min-height:44px;border-top:1px solid var(--research-edge)}
+.molecule-readout {font:500 .72rem/1.4 var(--sans,sans-serif);color:var(--secondary)}
+.molecule-scope-actions {flex-shrink:0;gap:7px}
+.molecule-scope-actions button {color:var(--research-accent);padding:0 2px;text-decoration:underline;text-underline-offset:3px}
+.molecule-key {display:grid;gap:4px;margin-top:clamp(12px,2vw,26px);font-size:.81rem;color:var(--text)}
+.molecule-key span {font-weight:600}
+.molecule-key small {font-size:.75rem;color:var(--secondary);line-height:1.4}
+@media(prefers-reduced-motion:no-preference) {
+  .molecule-node.molecule-moved {animation:molecule-arrive .4s cubic-bezier(.2,.7,.2,1) both}
+  .molecule-moved .molecule-orb {animation:molecule-resize .4s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes molecule-arrive {from{left:var(--from-x);top:var(--from-y)}to{left:var(--node-x);top:var(--node-y)}}
+  @keyframes molecule-resize {from{width:var(--from-size);height:var(--from-size)}to{width:var(--diameter);height:var(--diameter)}}
+}
+@media(prefers-reduced-motion:reduce) {.molecule-orb {transition:none}}
 
 body[data-workspace="research"] .study-mode-bar {
   display:grid;
@@ -237,9 +301,12 @@ body[data-route="lab"] .study-lab-help {margin-top:18px}
 
 @media(max-width:760px) {
   .research-masthead-featured {
-    grid-template-columns:minmax(0,1fr) minmax(82px,35%);
-    min-height:133px;
+    grid-template-columns:minmax(0,1fr);
   }
+  .research-masthead-featured .research-masthead-copy {padding:16px}
+  .research-molecule {padding:4px 12px 0;border-left:0;border-top:1px solid var(--research-edge)}
+  .molecule-key {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:9px}
+  .molecule-stage {max-width:500px;margin-inline:auto}
   body[data-workspace="research"] .scope-bar:not([hidden]) {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
@@ -262,6 +329,6 @@ body[data-route="lab"] .study-lab-help {margin-top:18px}
   body[data-workspace="research"] .study-method-link {font-size:.8rem}
 }
 @media print {
-  .research-coverage-actions {display:none}
+  .research-coverage-actions,.molecule-measures,.molecule-caption {display:none}
   .research-coverage {box-shadow:none}
 }

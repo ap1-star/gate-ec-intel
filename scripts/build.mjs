@@ -1,4 +1,4 @@
-import {copyFile,readFile,writeFile,mkdir,stat,readdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,stat,readdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
@@ -7,7 +7,6 @@ const root=resolve(import.meta.dirname,'..');
 const read=path=>readFile(resolve(root,path),'utf8');
 const write=(path,text)=>writeFile(resolve(root,path),text.replace(/\r\n/g,'\n'),'utf8');
 await mkdir(resolve(root,'dist'),{recursive:true});
-for(const asset of await readdir(resolve(root,'src/assets')))await copyFile(resolve(root,'src/assets',asset),resolve(root,'dist',asset));
 await write('dist/appearance.js',await read('src/app/appearance.js'));
 await write('dist/index.html',await read('src/ui/index.html'));
 const foundation=await Promise.all(['src/ui/components.js','src/ui/visualization.js','src/app/routes.js','src/app/preferences.js','src/app/bootstrap.js'].map(read));

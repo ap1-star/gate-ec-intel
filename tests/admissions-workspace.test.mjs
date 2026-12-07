@@ -159,3 +159,21 @@ test('source rows and keyboard chart markers remain semantically explicit',()=>{
  const target={tagName:'g',dataset:{admissionsAction:'detail',admissionsSection:'admissions',record:row.id}};target.closest=()=>target;
  assert.equal(app.feature.handleKeyDown({key:'Enter',target,preventDefault(){prevented=true;}}),true);assert(prevented);assert.equal(app.navigation().values.record,row.id);
 });
+
+test('selecting a live score band filters the evidence ledger and toggles back to the full scope',()=>{
+ const app=fixture('score=702&category=GEN&year=2025');
+ const base=admissionsRows({...defaults,year:'2025'}).rows;
+ const inBand=base.filter(row=>Number.isFinite(row.cutoff)&&row.cutoff>=600&&row.cutoff<800);
+ assert(inBand.length>0&&inBand.length<base.length);
+ assert.match(app.feature.renderers.admissions(),/Your score 702/);
+ app.feature.handleClick(click('band',null,'admissions',{cutoffBand:'3'}));
+ const narrowed=app.feature.renderers.admissions();
+ assert(narrowed.includes(inBand.length+' records from 600 to under 800'));
+ assert(narrowed.includes('<h2>'+inBand.length+' source records</h2>'));
+ app.feature.handleClick(click('band',null,'admissions',{cutoffBand:'3'}));
+ assert(app.feature.renderers.admissions().includes('<h2>'+base.length+' source records</h2>'));
+ app.params('metric=air&rank=550&category=GEN');
+ const air=app.feature.renderers.admissions();
+ assert.match(air,/class="cutoff-spectrum-chart" hidden/);
+ assert(!air.includes('Your score 550'));
+});

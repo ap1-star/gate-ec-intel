@@ -1,3 +1,5 @@
+import {cutoffBandRows, cutoffSpectrum, patchCutoffSpectrum, programmeCutoff} from './cutoff-spectrum.mjs';
+import {comparisonParams} from './career-navigation.mjs';
 import {PROGRAMME_RECORDS,CATEGORIES,CAREER_DATA_VERSION,SOURCE_LINKS,filterProgrammes,compareProgramme,admissionBenchmarks,parseNumeric,safeSourceUrl} from '../domains/career/index.mjs';
 
 const SECTIONS=new Set(['admissions','institutes']);
@@ -49,7 +51,7 @@ export function admissionNavigationValues(filters,{record=null,compared=[]}={}){
 
 export function createAdmissionsFeature(bridge){
  const {C,icon}=bridge,E=C.escape;
- const state=Object.fromEntries([...SECTIONS].map(section=>[section,{filters:{...DEFAULTS},signature:null,selected:[],record:null,page:0,display:'table',notice:'',inputError:''}]));
+ const state=Object.fromEntries([...SECTIONS].map(section=>[section,{filters:{...DEFAULTS},signature:null,selected:[],record:null,band:null,page:0,display:'table',notice:'',inputError:''}]));
  let searchTimer=null;
  const sourceLink=(row,label='Source document')=>{const url=safeSourceUrl(row.sourceUrl+(row.sourcePage?'#page='+row.sourcePage:''));return url?'<a class="text-link" href="'+E(url)+'" target="_blank" rel="noopener noreferrer">'+E(label)+' '+icon('external-link')+'</a>':'<span class="muted">Source link not supplied</span>';};
  const field=(section,name,label,value,attributes='')=>'<label class="admissions-field"><span>'+E(label)+'</span><input name="'+E(name)+'" data-admissions-field="'+E(name)+'" data-admissions-section="'+section+'" value="'+E(value)+'" '+attributes+'></label>';
@@ -61,10 +63,11 @@ export function createAdmissionsFeature(bridge){
  const action=(section,name,label,extra='',className='button')=>'<button type="button" class="'+className+'" data-admissions-action="'+name+'" data-admissions-section="'+section+'" '+extra+'>'+label+'</button>';
  function readParams(section){
   const current=state[section],params=bridge.params(),signature=params.toString();
-  if(current.signature===signature)return;
+  // Reapply explicit handoffs on return, even after the candidate edited the same URL's score.
+  if(current.signature===signature&&!bridge.enteringRoute?.(section))return;
   current.signature=signature;
   if(!PARAM_KEYS.some(key=>params.has(key)))return;
-  current.filters={...DEFAULTS};current.selected=[];current.record=null;current.page=0;current.notice='';current.inputError='';
+  current.filters={...DEFAULTS};current.selected=[];current.record=null;current.band=null;current.page=0;current.notice='';current.inputError='';
   for(const key of ['metric','score','rank','year','category','institute','programme','query'])if(params.has(key))current.filters[key]=params.get(key);
   if(!params.has('metric')&&params.has('rank')&&!params.has('score'))current.filters.metric='air';
   current.filters.scoreBasis=params.get('scoreBasis')==='model_approximation'?'model_approximation':'entered';
@@ -152,29 +155,38 @@ export function createAdmissionsFeature(bridge){
   try{if(f.metric==='air'&&admissionsCandidate(f).value!==null)tiers=admissionBenchmarks(f.rank);}catch{/* Candidate validation is shown above. */}
   return '<details class="admissions-method"><summary>Coverage, source context & AIR tier references '+icon('chevron-down')+'</summary><div class="admissions-method-grid"><div><h3>Historical evidence only</h3><p>IISc ranges describe operated GATE scores. IIT Madras records can differ by qualifying discipline and track. EC degree eligibility and accepted GATE EC paper are separate questions.</p></div><div><h3>Missing data stays missing</h3><p>No institute/programme-specific NIT/IIIT cutoff extract, current seat availability or future counselling outcome is supplied. No admission percentage or guarantee is calculated.</p><a class="text-link" href="'+E(SOURCE_LINKS.ccmt)+'" target="_blank" rel="noopener noreferrer">Official CCMT records '+icon('external-link')+'</a></div><div><h3>Reference provenance</h3><p>Preserved donor references · '+E(CAREER_DATA_VERSION)+'. Source labels are inherited claims, not a new independent certification.</p><a class="text-link" href="'+E(SOURCE_LINKS.iisc)+'" target="_blank" rel="noopener noreferrer">IISc source index '+icon('external-link')+'</a></div></div>'+(f.metric==='air'?'<h3>Separate broad AIR tier benchmarks</h3><p>These preserved heuristic tiers are not programme cutoffs. They do not establish eligibility or admission probability.</p>'+(tiers.length?C.DataTable({headers:['Tier','Reference AIR','Heuristic comparison','Limitations'],rowsHtml:tiers.map(row=>'<tr><td>'+E(row.name)+'</td><td>'+E(row.benchmark?.air??'Not supplied')+'</td><td>'+E(row.status)+'</td><td>'+E(row.note)+'</td></tr>').join('')}):'<p>Enter a valid AIR to inspect broad tier references.</p>'):'')+'</details>';
  }
- function output(section){
-  const current=state[section],filtered=admissionsRows(current.filters),candidate=admissionsCandidate(current.filters),selected=current.selected.map(id=>RECORDS.get(id)).filter(Boolean);
-  return '<div id="admissions-validation-'+section+'">'+validation(current.inputError||filtered.error||candidate.error)+'</div>'+insight(section,filtered.rows)+(current.filters.scoreBasis==='model_approximation'&&current.filters.metric==='gate_score'?'<p class="admissions-model-note">The forwarded score is a donor-model approximation. Replace it with your official score for a direct historical score comparison.</p>':'')+instituteScope(section)+details(section)+results(section,filtered.rows)+(selected.length?comparisonPanel(section,selected):'<details class="admissions-comparison-drawer"><summary>Build a side-by-side comparison <span>Select up to three source records</span></summary>'+comparisonPanel(section,selected)+'</details>')+'<details class="admissions-chart-drawer" '+(selected.length?'open':'')+'><summary>Visualise historical score references <span>0–1000 scale · source-stage context</span></summary>'+chartPanel(section,filtered.rows,selected)+'</details><p class="admissions-current-scenario" id="admissions-candidate-summary-'+section+'">'+E(candidateSummary(current.filters))+'</p>'+benchmarkDisclosure(section);
+ function spectrum(section, rows){
+  const {filters,band}=state[section],candidate=admissionsCandidate(filters);
+  const unavailable=filters.metric==='air'?'Programme AIR cutoffs are unavailable for these records.':filters.metric!=='gate_score'?'Choose GATE score to explore programme cutoffs.':'';
+  return cutoffSpectrum({rows,readScore:programmeCutoff,band,score:filters.category==='all'?null:candidate.value,approximate:filters.scoreBasis==='model_approximation',kind:'programme',route:section,unavailable});
+ }
+ function output(section,filtered=admissionsRows(state[section].filters)){
+  const current=state[section],rows=cutoffBandRows(filtered.rows,current.band,programmeCutoff),candidate=admissionsCandidate(current.filters),selected=current.selected.map(id=>RECORDS.get(id)).filter(Boolean);
+  return '<div id="admissions-validation-'+section+'">'+validation(current.inputError||filtered.error||candidate.error)+'</div>'+insight(section,rows)+(current.filters.scoreBasis==='model_approximation'&&current.filters.metric==='gate_score'?'<p class="admissions-model-note">The forwarded score is a donor-model approximation. Replace it with your official score for a direct historical score comparison.</p>':'')+instituteScope(section)+details(section)+results(section,rows)+(selected.length?comparisonPanel(section,selected):'<details class="admissions-comparison-drawer"><summary>Build a side-by-side comparison <span>Select up to three source records</span></summary>'+comparisonPanel(section,selected)+'</details>')+'<details class="admissions-chart-drawer" '+(selected.length?'open':'')+'><summary>Visualise historical score references <span>0–1000 scale · source-stage context</span></summary>'+chartPanel(section,rows,selected)+'</details><p class="admissions-current-scenario" id="admissions-candidate-summary-'+section+'">'+E(candidateSummary(current.filters))+'</p>'+benchmarkDisclosure(section);
  }
  function render(section){
   readParams(section);
   const title=section==='institutes'?'Read the source behind a cutoff':'Compare historical cutoffs';
-  const headingId='admissions-masthead-'+section;
+  const headingId='admissions-masthead-'+section,filtered=admissionsRows(state[section].filters);
   return '<div class="career-workspace admissions-workspace" data-admissions-root="'+section+'">'+
    '<section class="admissions-masthead" aria-labelledby="'+headingId+'"><div class="admissions-masthead-copy">'+
    '<p class="admissions-masthead-scope">IISc Bengaluru <span aria-hidden="true">/</span> IIT Madras</p>'+
    '<h2 id="'+headingId+'">'+title+'</h2>'+
-   '<p>Explore programme scores by year, category and selection stage. Open the linked source to check accepted papers and degree requirements.</p>'+
-   '<p class="admissions-masthead-note">Historical references only. Check current notices for application requirements.</p>'+
-   '</div><div class="admissions-masthead-plate" aria-hidden="true"></div></section>'+
-   '<div class="admissions-layout">'+controls(section)+'<div class="admissions-main" id="admissions-output-'+section+'">'+output(section)+'</div></div></div>';
+   '<p>Find the historical scores for your programme, category and selection stage.</p>'+
+   '<p class="admissions-masthead-note">Historical references only. Each bar counts source records in a 50-point range.</p>'+
+   '</div>'+spectrum(section,filtered.rows)+'</section>'+
+   '<div class="admissions-layout">'+controls(section)+'<div class="admissions-main" id="admissions-output-'+section+'">'+output(section,filtered)+'</div></div></div>';
  }
  function patch(section,{candidateOnly=false}={}){
   if(typeof bridge.currentRoute==='function'&&bridge.currentRoute()!==section)return;
   if(typeof document==='undefined'){bridge.render();return;}
   const root=document.getElementById('admissions-output-'+section);
   if(!root){bridge.render();return;}
-  const current=state[section],candidate=admissionsCandidate(current.filters);
+  const current=state[section],candidate=admissionsCandidate(current.filters),filtered=admissionsRows(current.filters);
+  const atlasHref='#opportunities?'+comparisonParams(current.filters);
+  for(const link of root.closest?.('.career-shell')?.querySelectorAll('[data-career-step="opportunities"]')||[])link.setAttribute('href',atlasHref);
+  const plot=root.closest?.('[data-admissions-root]')?.querySelector('[data-cutoff-spectrum]');
+  if(plot)patchCutoffSpectrum(plot,spectrum(section,filtered.rows));
   if(candidateOnly&&current.filters.metric==='gate_score'&&root.querySelector?.('[data-admissions-candidate]')){
    const marker=root.querySelector('[data-admissions-candidate]');
    marker.style.transform='translateX('+(196+(candidate.value??0)/1000*564)+'px)';
@@ -187,11 +199,11 @@ export function createAdmissionsFeature(bridge){
    const input=document.querySelector?.('[data-admissions-section="'+section+'"][data-admissions-field="score"]');if(input)input.setAttribute('aria-invalid',String(!!(current.inputError||candidate.error)));
    const basis=root.querySelector('.admissions-score-summary small');if(basis)basis.textContent=current.filters.scoreBasis==='model_approximation'?'model approximation / 1000':'entered score / 1000';
    const note=root.querySelector('.admissions-model-note');if(note&&current.filters.scoreBasis!=='model_approximation')note.remove();
-   const summaryPanel=root.querySelector('[data-admissions-insight]');if(summaryPanel)summaryPanel.outerHTML=insight(section,admissionsRows(current.filters).rows);
+   const summaryPanel=root.querySelector('[data-admissions-insight]');if(summaryPanel)summaryPanel.outerHTML=insight(section,cutoffBandRows(filtered.rows,current.band,programmeCutoff));
    return;
   }
   const active=typeof document.activeElement?.dataset==='object'?{...document.activeElement.dataset}:null;
-  root.innerHTML=output(section);root.classList.remove('admissions-updated');void root.offsetWidth;root.classList.add('admissions-updated');
+  root.innerHTML=output(section,filtered);root.classList.remove('admissions-updated');void root.offsetWidth;root.classList.add('admissions-updated');
   if(active?.admissionsAction)for(const button of root.querySelectorAll?.('[data-admissions-action]')||[])if(button.dataset.admissionsAction===active.admissionsAction&&button.dataset.record===active.record){button.focus();break;}
  }
  function updateField(target){
@@ -199,7 +211,7 @@ export function createAdmissionsFeature(bridge){
   const current=state[section];
   if(name==='metric'){
    if(searchTimer!==null){clearTimeout(searchTimer);searchTimer=null;}
-   current.filters.metric=target.value;current.filters.score='';current.filters.rank='';current.filters.scoreBasis='entered';current.inputError='';current.notice='Comparison unit changed. Candidate value cleared to prevent a score/AIR mix-up.';bridge.render();return true;
+   current.band=null;current.filters.metric=target.value;current.filters.score='';current.filters.rank='';current.filters.scoreBasis='entered';current.inputError='';current.notice='Comparison unit changed. Candidate value cleared to prevent a score/AIR mix-up.';bridge.render();return true;
   }
   current.filters[name]=target.type==='checkbox'?target.checked:target.value;
   if(name==='score'){
@@ -210,7 +222,7 @@ export function createAdmissionsFeature(bridge){
    current.inputError=target.validity?.badInput?'Enter a numeric '+(name==='rank'?'AIR.':'GATE score.'):'';
    target.setAttribute?.('aria-invalid',String(!!(current.inputError||admissionsCandidate(current.filters).error)));
   }
-  if(!['score','rank'].includes(name))current.page=0;
+  if(!['score','rank'].includes(name)){current.band=null;current.page=0;}
   if(name==='query'){
    if(searchTimer!==null)clearTimeout(searchTimer);
    searchTimer=setTimeout(()=>{searchTimer=null;if(typeof bridge.currentRoute!=='function'||bridge.currentRoute()===section)patch(section);},90);
@@ -227,8 +239,12 @@ export function createAdmissionsFeature(bridge){
   const button=event.target.closest?.('[data-admissions-action]'),actionName=button?.dataset?.admissionsAction,section=button?.dataset?.admissionsSection;
   if(!SECTIONS.has(section)||!actionName)return false;
   const current=state[section],id=button.dataset.record,row=RECORDS.get(id);
-  if(actionName==='reset'){if(searchTimer!==null){clearTimeout(searchTimer);searchTimer=null;}current.filters={...DEFAULTS};current.selected=[];current.record=null;current.page=0;current.notice='Scenario and filters reset.';current.inputError='';bridge.render();}
-  else if(actionName==='institute'&&['all','iisc','iitm'].includes(button.dataset.institute)){current.filters.institute=button.dataset.institute;current.page=0;bridge.render();}
+  if(actionName==='reset'){if(searchTimer!==null){clearTimeout(searchTimer);searchTimer=null;}current.filters={...DEFAULTS};current.selected=[];current.record=null;current.band=null;current.page=0;current.notice='Scenario and filters reset.';current.inputError='';bridge.render();}
+  else if(actionName==='band'&&/^[0-4]$/.test(button.dataset.cutoffBand)&&current.filters.metric==='gate_score'){
+   const band=Number(button.dataset.cutoffBand);
+   current.band=current.band===band?null:band;current.page=0;patch(section);
+  }
+  else if(actionName==='institute'&&['all','iisc','iitm'].includes(button.dataset.institute)){current.filters.institute=button.dataset.institute;current.band=null;current.page=0;bridge.render();}
   else if(actionName==='compare'&&row){
    if(current.selected.includes(id)){current.selected=current.selected.filter(value=>value!==id);current.notice='Record removed from comparison.';}
    else if(current.selected.length>=3){current.notice='Compare up to three records. Remove one before adding another.';}

@@ -62,6 +62,50 @@ test('rank handoffs preserve units and model provenance without treating exam ye
  assert.equal('year' in links.psu,false);assert.equal('marks' in links.psu,false);assert.equal(rankHandoff(null),null);
 });
 
+test('the liquid profile scrubs the real rank model, exposes the selected cutoff and compares scenarios',()=>{
+ const {workspace}=fixture('year=2025&marks=55&scenarioB=65');
+ const profile=()=>workspace.render().match(/<figure class="rank-flow"[\s\S]*?<\/figure>/)?.[0]??'';
+ const position=html=>html.match(/class="rank-flow-bead" style="transform:translate\(([^)]+)\)/)?.[1];
+ const gap=(marks,category)=>{
+  const result=predictRank({marks,category,year:2025});
+  return Math.abs(marks-result.categoryCutoff).toFixed(2)+' marks '+(result.qualifies?'above':'below')+' cutoff';
+ };
+ const first=profile();
+ assert(first.includes(gap(55,'GEN')));
+ assert(first.includes('55.00 marks, estimated AIR 550'));
+ assert(first.includes('B · 65.00 marks'));
+ assert.equal(workspace.handleInput(input('62.37','flow')),true);
+ const next=profile(),result=predictRank({marks:62.37,year:2025,category:'GEN'});
+ assert(next.includes(gap(62.37,'GEN')));
+ assert(next.includes('62.37 marks, estimated AIR '+result.rank.toLocaleString('en')));
+ assert.notEqual(position(next),position(first));
+ workspace.handleChange(input('SC','category'));
+ assert(profile().includes(gap(62.37,'SC')));
+ workspace.handleClick(action('activate','B'));
+ assert(profile().includes('aria-label="Adjust Scenario B marks on the 2025 rank profile"'));
+ assert(profile().includes('65.00 marks, estimated AIR'));
+ workspace.handleInput(input('101','marks'));
+ assert(!profile().includes('rank-flow-bead'),'invalid marks clear the active selection');
+});
+
+test('the liquid profile respects year-specific boundaries and shows an unselected curve before input',()=>{
+ const {workspace}=fixture('year=2026');
+ const figure=()=>workspace.render().match(/<figure class="rank-flow"[\s\S]*?<\/figure>/)?.[0]??'';
+ let html=figure();
+ assert(html.includes('data-rank-field="flow" min="21" max="89.67"'));
+ assert(html.includes('rank-flow-outline'));assert(!html.includes('rank-flow-bead'));
+ for(const marks of [21,89.67]){
+  workspace.handleInput(input(String(marks),'flow'));html=figure();
+  const expected=predictRank({marks,year:2026,category:'GEN'}).rank.toLocaleString('en');
+  assert(html.includes(marks.toFixed(2)+' marks, estimated AIR '+expected));
+  assert(!/NaN|Infinity/.test(html));
+ }
+ workspace.handleChange(input('2027','year'));
+ assert(figure().includes('Scenario cutoff'));
+ workspace.handleChange(input('2028','year'));
+ assert(!figure());assert(workspace.render().includes('marks profile is unavailable'));
+});
+
 test('rank workspace starts empty, supports three explicit scenarios, and updates every real comparison',()=>{
  const app=fixture(),rank=app.workspace;
  assert.match(rank.render(),/Enter a marks scenario/);assert(!rank.render().includes('career-rank-number'));

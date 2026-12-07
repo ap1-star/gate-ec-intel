@@ -200,11 +200,127 @@ window.ResearchUI=ResearchUI;
 
 /* One presentation render pipeline for all existing analytical routes. */
 const ui = ResearchUI;
+const moleculeSubjectCodes = {
+ 'Analog Circuits':'ANA','Communications':'COM','Control Systems':'CTL','Digital Circuits':'DIG',
+ 'Electromagnetics':'EM','Electronic Devices':'DEV','Engineering Mathematics':'MATH',
+ 'General Aptitude':'GA','Networks':'NET','Signals and Systems':'SIG'
+};
+const moleculeState = {metric:'questions',previous:new Map(),origin:null};
+
+function researchMolecule(rows,subject) {
+ const byYear=subject!=='all',metric=moleculeState.metric;
+ const groups=new Map();
+ let totalMarks=0;
+ for(const row of rows){
+  const key=byYear?String(row.year):row.subject;
+  const item=groups.get(key)||{key,questions:0,marks:0};
+  item.questions++;
+  item.marks+=row.marks;
+  totalMarks+=row.marks;
+  groups.set(key,item);
+ }
+ const items=[...groups.values()].sort((a,b)=>a.key.localeCompare(b.key,'en'));
+ const maxValue=Math.max(1,...items.map(item=>item[metric]));
+ const frame=new Map(),bonds=[],nodes=[];
+ const unit=metric==='marks'?'marks':'questions',total=metric==='marks'?totalMarks:rows.length;
+ const singleYear=byYear&&$('#from').value===$('#to').value;
+ const action=byYear?'year':'subject';
+ const title=byYear?'Papers in scope':'Subjects in scope';
+ const chartHint=singleYear?'One paper in scope.':byYear?'Select a sphere to focus on a paper.':'Select a sphere to explore its papers.';
+ const defaultReadout=rows.length?chartHint:'Adjust the filters to include questions.';
+ for(const [index,item] of items.entries()){
+  const angle=items.length<=2?Math.PI*index:Math.PI*2*index/items.length-Math.PI/2;
+  const x=+(50+36*Math.cos(angle)).toFixed(2),y=+(50+38*Math.sin(angle)).toFixed(2);
+  // Circle area is proportional to the selected measure within this scope.
+  const diameter=+(35*Math.sqrt(item[metric]/maxValue)).toFixed(2);
+  const position={x,y,diameter},identity=action+'-'+item.key;
+  const previous=moleculeState.previous.get(identity)||moleculeState.origin||{x:50,y:50,diameter:0};
+  const changed=previous.x!==x||previous.y!==y||previous.diameter!==diameter;
+  frame.set(identity,position);
+  const code=byYear?item.key:moleculeSubjectCodes[item.key]||item.key;
+  const colorIndex=byYear?R.years.indexOf(+item.key):R.subjects.indexOf(item.key);
+  const tint=[3,4,2,6][Math.max(0,colorIndex)%4];
+  const detail=item.key+' · '+item.questions+' '+(item.questions===1?'question':'questions')+' · '+item.marks+' '+(item.marks===1?'mark':'marks');
+  const analysed=view==='lab'&&!byYear&&researchState.subject===item.key;
+  bonds.push('<line x1="50" y1="50" x2="'+x+'" y2="'+y+'" vector-effect="non-scaling-stroke"/>');
+  nodes.push('<button type="button" class="molecule-node'+(changed?' molecule-moved':'')+(analysed?' molecule-analysed':'')+'" data-molecule-'+action+'="'+E(item.key)+'" data-molecule-detail="'+E(detail)+'" aria-label="'+E(detail+(analysed?'. Selected in the Lab':'')+(singleYear?'':'. Filter to this '+action))+'" '+(singleYear?'aria-disabled="true" ':'')+'style="--node-x:'+x+'%;--node-y:'+y+'%;--from-x:'+previous.x+'%;--from-y:'+previous.y+'%;--diameter:'+diameter+'px;--from-size:'+previous.diameter+'px;--tint:var(--chart-series-'+tint+')"><span class="molecule-orb" aria-hidden="true"></span><span class="molecule-code" aria-hidden="true">'+E(code)+'</span></button>');
+ }
+ moleculeState.previous=frame;
+ moleculeState.origin=null;
+ const rangeLimited=$('#from').value!==String(R.years[0])||$('#to').value!==String(R.years.at(-1));
+ const controls='<div class="molecule-scope-actions">'+(byYear?'<button type="button" data-molecule-up="subject">All subjects</button>':'')+(rangeLimited?'<button type="button" data-molecule-up="year">All years</button>':'')+'</div>';
+ const metricButtons=['questions','marks'].map(key=>'<button type="button" data-molecule-metric="'+key+'" aria-pressed="'+(metric===key)+'">'+(key==='marks'?'Marks':'Questions')+'</button>').join('');
+ return '<figure class="research-molecule" aria-label="'+title+'">'+
+  '<figcaption><strong>'+title+'</strong><div class="molecule-measures" role="group" aria-label="Size spheres by">'+metricButtons+'</div></figcaption>'+
+  '<div class="molecule-stage"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">'+bonds.join('')+'</svg>'+
+  '<div class="molecule-core"><strong>'+total+'</strong><span>'+unit+'</span></div>'+nodes.join('')+'</div>'+
+  '<div class="molecule-caption"><span class="molecule-readout" data-default="'+E(defaultReadout)+'">'+E(defaultReadout)+'</span>'+controls+'</div></figure>';
+}
 function researchTitle(route){
  const featured=route==='lab'||route==='monitor';
- const label='GATE EC · '+R.years[0]+'–'+R.years.at(-1);
- return '<div class="research-masthead'+(featured?' research-masthead-featured':'')+'"><div class="research-masthead-copy"><span class="research-masthead-label">'+E(label)+'</span><h1 id="title">'+E(ui.names[route])+'</h1><p id="subtitle">'+E(ui.descriptions[route])+'</p></div>'+(featured?'<div class="research-molecule" aria-hidden="true"></div>':'')+'</div>';
+ const from=featured?$('#from').value:R.years[0],to=featured?$('#to').value:R.years.at(-1),subject=$('#subject').value;
+ const label='GATE EC · '+(from===to?from:from+'–'+to);
+ const topic=route==='lab'?labTopic?.topic:null;
+ const rows=featured?(topic?labTopic.rows:scope()):[];
+ const scopeLabel=topic|| (subject!=='all'?subject:route==='lab'?'Analysing '+researchState.subject:'All subjects');
+ const note=featured?'<div class="molecule-key"><span>'+E(scopeLabel)+'</span><small>Sphere area shows relative '+moleculeState.metric+'.</small></div>':'';
+ return '<div class="research-masthead'+(featured?' research-masthead-featured':'')+'"><div class="research-masthead-copy"><span class="research-masthead-label">'+E(label)+'</span><h1 id="title">'+E(ui.names[route])+'</h1><p id="subtitle">'+E(ui.descriptions[route])+'</p>'+note+'</div>'+(featured?researchMolecule(rows,subject):'')+'</div>';
 }
+function filterResearchMolecule(axis,value,up=false){
+ if(axis==='subject'&&value!=='all'&&!R.subjects.includes(value))return;
+ if(axis==='year'&&!up&&!R.years.includes(Number(value)))return;
+ if(axis==='subject'){
+  $('#subject').value=value;
+  if(value!=='all')researchState.subject=value;
+ }else{
+  $('#from').value=up?R.years[0]:value;
+  $('#to').value=up?R.years.at(-1):value;
+ }
+ if(view==='lab'){
+  const params=new URLSearchParams(location.hash.split('?')[1]||'');
+  if(axis==='subject')for(const key of ['topic','topicField','studyEvidence'])params.delete(key);
+  for(const key of ['from','to','subject','quality'])params.set(key,$('#'+key).value);
+  window.history?.replaceState(null,'','#lab?'+params);
+  // The deep-link handler initializes fresh visits to the descriptive tab. A
+  // drilldown inside an existing Lab session should keep the chosen analysis.
+  const tab=researchState.tab;
+  window.TerminalStudyView?.beforeRender(view);
+  researchState.tab=tab;
+ }
+ page=0;
+ render();
+ const selector=up?'.molecule-node':'[data-molecule-up="'+axis+'"]';
+ const focusTarget=document.querySelector(selector)||document.querySelector('[data-molecule-metric][aria-pressed="true"]');
+ focusTarget?.focus({preventScroll:true});
+}
+function handleMoleculeAction(event){
+ const button=event.target.closest('.research-molecule button');
+ if(!button||button.getAttribute('aria-disabled')==='true')return;
+ const {moleculeMetric,moleculeSubject,moleculeYear,moleculeUp}=button.dataset;
+ if(moleculeMetric){
+  if(moleculeState.metric===moleculeMetric)return;
+  moleculeState.metric=moleculeMetric;
+  render();
+  document.querySelector('[data-molecule-metric="'+moleculeMetric+'"]')?.focus({preventScroll:true});
+ }else if(moleculeUp){
+  filterResearchMolecule(moleculeUp,'all',true);
+ }else if(moleculeSubject||moleculeYear){
+  const axis=moleculeSubject?'subject':'year',value=moleculeSubject||moleculeYear;
+  moleculeState.origin=moleculeState.previous.get(axis+'-'+value);
+  filterResearchMolecule(axis,value);
+ }
+}
+function showMoleculeReadout(event){
+ const figure=event.target.closest?.('.research-molecule');
+ if(!figure)return;
+ const readout=figure.querySelector('.molecule-readout');
+ const leaving=event.type==='focusout'||event.type==='pointerout';
+ const next=leaving?event.relatedTarget:event.target;
+ const node=next?.closest?.('[data-molecule-detail]');
+ readout.textContent=node&&figure.contains(node)?node.dataset.moleculeDetail:readout.dataset.default;
+}
+document.addEventListener('click',handleMoleculeAction);
+for(const type of ['focusin','focusout','pointerover','pointerout'])document.addEventListener(type,showMoleculeReadout);
 const savedViews=window.TerminalPreferences.create({storage:()=>window.localStorage,allowedRoutes:routeCatalog.working.flatMap(item=>item.routes),scopeOptions:{from:R.years,to:R.years,subject:['all',...R.subjects],quality:['all','clear','changed']},templates:{questionContext:{...questionContext},difficulty:{...difficultyState},research:{...researchState}}});
 function saveResearchView(){
  const result=savedViews.save({route:view,scope:['from','to','subject','quality'].map(key=>$('#'+key).value),query,verdict,questionDisplay,questionContext:{...questionContext},difficulty:{...difficultyState},research:{...researchState},issueFilter});

@@ -1,4 +1,7 @@
+import {cutoffBandRows, cutoffSpectrum, patchCutoffSpectrum, roundCutoff} from './cutoff-spectrum.mjs';
+
 /** Imported public evidence stays separate from candidate records and predictive models. */
+import {comparisonParams} from './career-navigation.mjs';
 const ROUTES={opportunities:'opportunities',placements:'placements',companies:'companies','gate-reports':'gateReports','psu-evidence':'psuRecords','bits-offers':'bitsOffers','career-sources':'sources'};
 const NAMES={opportunities:'Nationwide Opportunities',placements:'Placement Intelligence',companies:'Company Intelligence','career-sources':'Career Source Library','gate-reports':'Official GATE Reports','psu-evidence':'Historical PSU Evidence','bits-offers':'BITS Offer Evidence'};
 const DESCRIPTIONS={opportunities:'Compare historical programme cutoffs, round history and explicit degree / paper rules.',placements:'Inspect programme-level placement observations with their original metric, unit and source.',companies:'Research company observations across institutes and seasons without mixing salary definitions.','career-sources':'Trace the imported records to their published source and acquisition snapshot.','gate-reports':'Read official examination report observations separately from rank models and admission cutoffs.','psu-evidence':'Inspect historical recruitment references with their exact score unit and selection stage.','bits-offers':'Explore reported offer observations with their entrance route and evidence limitations.'};
@@ -42,10 +45,14 @@ export function atlasEligibility(row,{degree='',paper='EC',degreeAnyCode=null}={
  return {state:'unknown',label:'Eligibility needs review',reason:rule.notes||'No exact degree × GATE-paper mapping is supplied for this source row. Cutoff clearance does not establish eligibility.'};
 }
 
+function atlasScoreValue(raw){
+ return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)&&Number(raw)<=1000 ? Number(raw) : null;
+}
+
 export function atlasScoreComparison(row,filters){
  const raw=text(filters.score);
  if(raw==='')return {state:'no_score',gap:null,label:'Enter a GATE score'};
- if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)||!finite(Number(raw))||Number(raw)<0||Number(raw)>1000)return {state:'invalid',gap:null,label:'Score must be 0–1000'};
+ if(atlasScoreValue(raw)===null)return {state:'invalid',gap:null,label:'Score must be 0–1000'};
  if(filters.category==='all')return {state:'browse',gap:null,label:'Choose a category'};
  if(category(row.category)!==category(filters.category))return {state:'category',gap:null,label:'Different category'};
  if(row.metric!=='gate_score')return {state:'incompatible',gap:null,label:'Different or unspecified cutoff unit'};
@@ -86,7 +93,7 @@ export function atlasCsv(rows,columns){
 }
 
 export function createAtlasFeature(bridge,{loader}={}){
- const C=bridge.C,E=C.escape,icon=bridge.icon||(()=>''),state={data:{},degreeIndex:new Map(),loaded:new Set(),loading:new Map(),errors:new Map(),pages:{},details:{},selected:new Set(),notice:'',filters:{...DEFAULTS},signature:null};
+ const C=bridge.C,E=C.escape,icon=bridge.icon||(()=>''),state={data:{},band:null,degreeIndex:new Map(),loaded:new Set(),loading:new Map(),errors:new Map(),pages:{},details:{},selected:new Set(),notice:'',filters:{...DEFAULTS},signature:null};
  const eligibilityFilters=()=>({...state.filters,degreeAnyCode:state.degreeIndex.get(text(state.filters.degree))?.anyDegreeCode??null});
  const current=()=>Object.hasOwn(ROUTES,bridge.currentRoute?.())?bridge.currentRoute():'opportunities';
  const download=({filename,text:content,mime='text/csv;charset=utf-8'})=>{
@@ -96,9 +103,11 @@ export function createAtlasFeature(bridge,{loader}={}){
  const loadData=loader||bridge.loadAtlas||(()=>fetch(new URL('career-atlas.json',document.baseURI)).then(response=>{if(!response.ok)throw Error('The imported evidence snapshot could not be loaded.');return response.json();}));
  const rowsFor=route=>list(state.data[ROUTES[route]]);
  function readContext(){
-  const params=bridge.params?.()||new URLSearchParams(),signature=params.toString();if(signature===state.signature)return;state.signature=signature;
+  const params=bridge.params?.()||new URLSearchParams(),signature=params.toString();
+  if(signature===state.signature&&!(current()==='opportunities'&&bridge.enteringRoute?.('opportunities')))return;
+  state.signature=signature;
   if(!CONTEXT_KEYS.some(key=>params.has(key)))return;
-  state.filters={...DEFAULTS};for(const key of CONTEXT_KEYS)if(params.has(key))state.filters[key]=params.get(key).slice(0,254);state.filters.scoreBasis=params.get('scoreBasis')==='model_approximation'?'model_approximation':'entered';if(params.get('metric')==='air')state.filters.score='';state.pages={};state.details={};
+  state.band=null;state.filters={...DEFAULTS};for(const key of CONTEXT_KEYS)if(params.has(key))state.filters[key]=params.get(key).slice(0,254);state.filters.scoreBasis=params.get('scoreBasis')==='model_approximation'?'model_approximation':'entered';if(params.get('metric')==='air')state.filters.score='';state.pages={};state.details={};
  }
  function contextQuery(target=current()){const query=new URLSearchParams(),seasonRoute=route=>['placements','companies'].includes(route);for(const key of CONTEXT_KEYS)if(state.filters[key]!==''&&state.filters[key]!=='all'&&!(key==='year'&&seasonRoute(target)!==seasonRoute(current())))query.set(key,state.filters[key]);return query.size?'?'+query.toString():'';}
  const tabLabels={opportunities:'Programmes & rounds',placements:'Placements',companies:'Companies','gate-reports':'GATE reports','psu-evidence':'PSU references','bits-offers':'BITS offers','career-sources':'Sources'};
@@ -120,7 +129,12 @@ export function createAtlasFeature(bridge,{loader}={}){
   const precision=['sourceDataset','sourceKind','sourceType','level','season','unit'].filter(key=>options(rows,key).length).map(key=>select(key,{sourceDataset:'Imported collection',sourceKind:'Evidence kind',sourceType:'Document type',level:'Programme / institution scope',season:'Placement / offer season',unit:'Original unit'}[key],[['all','All supplied values'],...options(rows,key)],f[key])).join('');
   return '<form class="atlas-controls" data-atlas-form="'+route+'"><div class="atlas-controls-top"><span class="atlas-kicker">Your research context</span>'+button('reset','Reset context')+'</div><div class="atlas-primary-fields">'+primary+'</div><details class="atlas-refinements" '+(f.degree||f.query||f.result!=='all'||f.institute!=='all'?'open':'')+'><summary>'+(kind==='opportunities'?'Degree eligibility & precise filters':'Metric filters')+' <span>Keep units and source scope explicit</span></summary><div class="atlas-secondary-fields">'+secondary+precision+'</div></details><div class="atlas-controls-bottom"><p>'+(kind==='opportunities'?(f.scoreBasis==='model_approximation'?'Forwarded score is a model approximation. Replace it with your official GATE score for a direct comparison. ':f.rank&&!f.score?'AIR '+f.rank+' stays separate and was not converted into a score. ':'')+'Historical score clearance is not admission probability. Degree and GATE paper must be listed together.':'Salary, placed share, offers and headcounts retain their original metric and unit. Missing values remain missing.')+'</p><button class="button career-primary" type="submit">Update evidence '+icon('arrow-right')+'</button></div></form>';
  }
- const matched=route=>filterAtlasRows(rowsFor(route),eligibilityFilters(),ROUTES[route]);
+ const baseRows=route=>filterAtlasRows(rowsFor(route),eligibilityFilters(),ROUTES[route]);
+ const matched=route=>route==='opportunities'?cutoffBandRows(baseRows(route),state.band,roundCutoff):baseRows(route);
+ function programmeSpectrum(rows,unavailable=''){
+  const f=state.filters;
+  return cutoffSpectrum({rows,readScore:roundCutoff,band:state.band,score:f.category==='all'?null:atlasScoreValue(f.score),approximate:f.scoreBasis==='model_approximation',kind:'round',route:'opportunities',unavailable});
+ }
  function opportunityOverview(rows){
   const f=state.filters,comparisons=rows.map(row=>atlasScoreComparison(row,f)),above=comparisons.filter(row=>row.state==='above').length,near=comparisons.filter(row=>row.state==='near').length,comparable=comparisons.filter(row=>row.gap!==null).length,unique=new Set(rows.map(row=>text(row.instituteId||row.institute)+'|'+text(row.programme))),exact=f.degree?rows.filter(row=>atlasEligibility(row,eligibilityFilters()).state==='exact').length:null;
   return '<section class="atlas-overview">'+(f.scoreBasis==='model_approximation'?'<p class="atlas-model-note" role="note">Model approximation · '+E(f.score)+' / 1000. This is a scenario output, not an official score or admission probability.</p>':'')+'<div><span class="atlas-kicker">One place for the imported evidence</span><h2>'+(comparable?number(above)+' of '+number(comparable)+' comparable reference rows are at or below your score.':'Find the evidence around your next move.')+'</h2><p>'+(comparable?'These are historical numeric references for the selected category; application minimum, shortlist and admission stages remain distinct. Several rows may describe the same programme in different rounds or years.':'Enter an official score, then inspect the programme, round, category and exact degree / paper rules. No score-to-rank conversion is inferred.')+'</p></div><div class="atlas-overview-stats"><span><b>'+number(unique.size)+'</b>named programme / institute pairs</span><span><b>'+number(rows.length)+'</b>matching source rows</span><span><b>'+number(near)+'</b>within 30 score points</span><span><b>'+(exact===null?'—':number(exact))+'</b>'+(exact===null?'select a degree to check the mapping':'rows with exact degree + paper listed')+'</span></div></section>';
@@ -174,6 +188,7 @@ export function createAtlasFeature(bridge,{loader}={}){
   return '<section class="atlas-results"><div class="atlas-results-heading"><div><span class="atlas-kicker">'+E(tabLabels[route])+'</span><h2>'+number(rows.length)+' evidence records</h2></div>'+button('export','Export filtered CSV','data-atlas-route="'+route+'" '+(!rows.length?'disabled':''))+'</div>'+(!rows.length?'<div class="atlas-empty"><h3>No records match this context.</h3><p>Broaden the year, category, institute or search. Empty results do not imply that a programme or route does not exist.</p></div>':'<div class="table-scroll atlas-table-scroll"><table class="data-table"><thead><tr>'+columns.map(label=>'<th>'+E(label)+'</th>').join('')+'</tr></thead><tbody>'+shown.map(rowHtml).join('')+'</tbody></table></div>')+pager(route,rows.length)+'</section>';
  }
  function comparison(){
+  if(!state.selected.size)return '';
   const rows=rowsFor('opportunities').filter(row=>state.selected.has(row.id));if(!rows.length)return '';
   return '<section class="atlas-comparison-panel"><div class="atlas-results-heading"><div><span class="atlas-kicker">Pinned evidence / '+rows.length+' of 4</span><h2>Compare the source contexts</h2></div>'+button('clear-comparison','Clear comparison')+'</div><div class="atlas-comparison-cards">'+rows.map(row=>'<article><span class="atlas-kicker">'+E(row.institute)+'</span><h3>'+E(row.programme)+'</h3><p>'+E(row.year)+' · '+E(row.category)+' · '+E(row.round||row.stage)+'</p><strong class="atlas-pinned-score">'+number(row.closingScore,2)+'</strong><small>'+E(row.metric||'gate_score')+' · '+E(row.unit||'original source unit')+'</small>'+gapHtml(row)+eligibilityHtml(row)+sourceLink(row,'Original source')+'</article>').join('')+'</div></section>';
  }
@@ -181,25 +196,76 @@ export function createAtlasFeature(bridge,{loader}={}){
   const manifest=state.data.manifest||{},date=state.data.importedAt||manifest.importedAt;
   return '<details class="atlas-provenance-note"><summary>About this combined snapshot'+(date?' · '+E(text(date).slice(0,10)):'')+'</summary><p>Score Line and GATE Seat Map are imported reference collections. Their original documents remain the evidence of record. Overlap, source stages and missing values are preserved; imported coverage is not a nationwide completeness certification.</p><p>'+E(manifest.notes||'Review exact programme eligibility and the current official notice before acting on historical evidence.')+'</p><a href="#career-sources">Open source library '+icon('arrow-up-right')+'</a></details>';
  }
+ function programmeOutput(base){
+  const rows=cutoffBandRows(base,state.band,roundCutoff);
+  return opportunityOverview(rows)+comparison()+table('opportunities',rows);
+ }
+ function patchProgrammes(){
+  const root=globalThis.document?.querySelector?.('[data-atlas-route="opportunities"].atlas-workspace');
+  const output=root?.querySelector('[data-atlas-programmes]');
+  if(!output)return false;
+  const base=baseRows('opportunities');
+  patchCutoffSpectrum(root.querySelector('[data-cutoff-spectrum]'),programmeSpectrum(base));
+  root.querySelector('[data-admissions-explorer]')?.setAttribute('href','#admissions?'+comparisonParams(state.filters));
+  output.innerHTML=programmeOutput(base);
+  for(const link of root.querySelectorAll('.atlas-navigation a')){
+   const route=link.hash.slice(1).split('?')[0];
+   if(Object.hasOwn(ROUTES,route))link.hash=route+contextQuery(route);
+  }
+  return true;
+ }
  function render(route){
-  readContext();const key=ROUTES[route],rows=state.loaded.has(key)?matched(route):[],body=state.errors.has(key)?'<section class="atlas-error" role="alert"><h2>Evidence snapshot could not be loaded</h2><p>'+E(state.errors.get(key))+'</p>'+button('retry','Retry snapshot','data-atlas-route="'+route+'"')+'</section>':!state.loaded.has(key)?C.LoadingSkeleton({label:'Loading imported '+tabLabels[route].toLowerCase()+' evidence'}):controls(route)+(state.notice?'<p class="atlas-notice" role="status">'+E(state.notice)+'</p>':'')+(route==='opportunities'?opportunityOverview(rows)+comparison():standardOverview(route,rows)+numericInsights(route,rows))+table(route,rows)+statusNote();
-  const masthead=route==='opportunities'?'<section class="atlas-admissions-masthead" aria-labelledby="atlasAdmissionsTitle"><div><h2 id="atlasAdmissionsTitle">Find a programme</h2><p>Compare previous rounds by GATE score, category and programme. Check the exact degree and paper rules before shortlisting.</p><a href="#admissions">Open Admissions Explorer '+icon('arrow-up-right')+'</a></div><div class="atlas-admissions-plate" aria-hidden="true"></div></section>':'';
+  readContext();
+  const key=ROUTES[route],loaded=state.loaded.has(key),failed=state.errors.has(key),rows=loaded?baseRows(route):[],programme=route==='opportunities';
+  let body;
+  if(failed)body='<section class="atlas-error" role="alert"><h2>Evidence snapshot could not be loaded</h2><p>'+E(state.errors.get(key))+'</p>'+button('retry','Retry snapshot','data-atlas-route="'+route+'"')+'</section>';
+  else if(!loaded)body=C.LoadingSkeleton({label:'Loading imported '+tabLabels[route].toLowerCase()+' evidence'});
+  else body=controls(route)+(state.notice?'<p class="atlas-notice" role="status">'+E(state.notice)+'</p>':'')+(programme?'<div class="atlas-programme-output" data-atlas-programmes>'+programmeOutput(rows)+'</div>':standardOverview(route,rows)+numericInsights(route,rows)+table(route,rows))+statusNote();
+  const masthead=programme?'<section class="atlas-admissions-masthead" aria-labelledby="atlasAdmissionsTitle"><div><h2 id="atlasAdmissionsTitle">Find a programme</h2><p>Browse historical rounds from Score Line and GATE Seat Map. Each bar counts closing scores in a 50-point range.</p><a data-admissions-explorer href="#admissions?'+E(comparisonParams(state.filters).toString())+'">Open Admissions Explorer '+icon('arrow-up-right')+'</a></div>'+programmeSpectrum(rows,failed?'Score references could not be loaded.':loaded?'':'Loading historical closing scores…')+'</section>':'';
   return '<div class="atlas-workspace" data-atlas-route="'+route+'">'+masthead+navigation(route)+body+'</div>';
  }
  async function load(route=current(),force=false){
   if(!Object.hasOwn(ROUTES,route))return;const key=ROUTES[route];if(!force&&state.loaded.has(key))return;if(state.loading.has(key))return state.loading.get(key);
   state.errors.delete(key);const task=(async()=>{try{const payload=await loadData(route);if(!payload||!Array.isArray(payload[key]))throw Error('The imported snapshot has no '+key+' dataset. No sample records were substituted.');state.data={...state.data,...payload};if(Array.isArray(payload.degrees))state.degreeIndex=new Map(payload.degrees.map(row=>[text(row.code),row]));for(const [name,value]of Object.entries(payload))if(Array.isArray(value))state.loaded.add(name);}catch(error){state.errors.set(key,error.message||'Snapshot unavailable.');}})();state.loading.set(key,task);try{await task;}finally{state.loading.delete(key);}
  }
- function handleInput(event){const target=event.target;if(!target?.dataset?.atlasField)return false;const fieldName=target.dataset.atlasField;if(Object.hasOwn(DEFAULTS,fieldName))state.filters[fieldName]=text(target.value).slice(0,254);if(fieldName==='score')state.filters.scoreBasis='entered';return true;}
+ function handleInput(event){
+  const target=event.target,fieldName=target?.dataset?.atlasField;
+  if(!Object.hasOwn(DEFAULTS,fieldName))return false;
+  state.filters[fieldName]=text(target.value).slice(0,254);
+  if(fieldName==='score'){
+   const wasModel=state.filters.scoreBasis==='model_approximation';
+   if(wasModel)state.filters.rank='';
+   state.filters.scoreBasis='entered';
+   if(wasModel){
+    const label=target.closest?.('label')?.querySelector('span'),note=target.form?.querySelector('.atlas-controls-bottom p');
+    if(label)label.textContent='Your GATE score / 1000';
+    if(note)note.textContent='Historical score clearance is not admission probability. Degree and GATE paper must be listed together.';
+   }
+  }else state.band=null;
+  if(['score','query'].includes(fieldName)&&current()==='opportunities'){
+   state.pages.opportunities=0;delete state.details.opportunities;patchProgrammes();
+  }
+  return true;
+ }
  function handleChange(event){
   const target=event.target;if(target?.dataset?.atlasCompare!==undefined){const id=target.dataset.atlasCompare;if(!rowsFor('opportunities').some(row=>row.id===id))return false;if(target.checked){if(state.selected.size>=4){state.notice='Compare up to four source records. Remove a selection before adding another.';}else state.selected.add(id);}else state.selected.delete(id);bridge.render();return true;}
-  if(!handleInput(event))return false;state.pages={};state.details={};bridge.render();return true;
+  if(!handleInput(event))return false;
+  if(current()==='opportunities'&&['score','query'].includes(target.dataset.atlasField))return true;
+  state.pages={};state.details={};
+  if(current()!=='opportunities'||!patchProgrammes())bridge.render();
+  return true;
  }
  function handleSubmit(event){if(!event.target?.dataset?.atlasForm)return false;event.preventDefault?.();const previousScore=state.filters.score,values=new FormData(event.target);for(const [key,value] of values)if(Object.hasOwn(DEFAULTS,key))state.filters[key]=text(value).slice(0,254);if(state.filters.score!==previousScore)state.filters.scoreBasis='entered';state.pages={};state.details={};state.notice='';bridge.render();return true;}
  async function handleClick(event){
   const target=event.target.closest?.('[data-atlas-action]');if(!target)return false;event.preventDefault?.();const action=target.dataset.atlasAction,route=target.dataset.atlasRoute||current();
   if(action==='retry'){await load(route,true);bridge.render();return true;}
-  if(action==='reset'){state.filters={...DEFAULTS};state.pages={};state.details={};state.notice='';bridge.render();return true;}
+  if(action==='band'&&route==='opportunities'&&/^[0-4]$/.test(target.dataset.cutoffBand)){
+   const band=Number(target.dataset.cutoffBand);
+   state.band=state.band===band?null:band;state.pages.opportunities=0;delete state.details.opportunities;
+   if(!patchProgrammes())bridge.render();
+   return true;
+  }
+  if(action==='reset'){state.band=null;state.filters={...DEFAULTS};state.pages={};state.details={};state.notice='';bridge.render();return true;}
   if(action==='next'||action==='previous'){const maximum=Math.max(0,Math.ceil(matched(route).length/25)-1);state.pages[route]=Math.max(0,Math.min(maximum,(state.pages[route]||0)+(action==='next'?1:-1)));state.details[route]=null;}
   else if(action==='detail'){const id=target.dataset.atlasId;if(!rowsFor(route).some(row=>row.id===id))return false;state.details[route]=state.details[route]===id?null:id;}
   else if(action==='close-detail')state.details[route]=null;
