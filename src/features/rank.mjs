@@ -1,4 +1,5 @@
 import {predictRank,rankSeries,historicalComparison,REFERENCE,SUPPORTED_YEARS,CATEGORIES,SOURCE_LINKS,safeSourceUrl,CAREER_DATA_VERSION} from '../domains/career/index.mjs';
+import {createRankMolecules} from './rank-molecules.mjs';
 
 // The presentation consumes the preserved predictor. No model or reference input is changed here.
 export const RANK_SCENARIO_IDS=Object.freeze(['A','B','C']);
@@ -75,6 +76,11 @@ export function createRankWorkspace(bridge){
  const {C,icon}=bridge,E=C.escape;
  const fresh=()=>({year:'2025',category:'GEN',toughness:'0',scenarios:[{id:'A',marks:''}],active:'A',referenceYear:'',params:null,message:'',saving:false,revision:0,chartWidth:760});
  let state=fresh(),frame=null,announcementTimer=null,resizeObserver=null,observedRoot=null,saveGeneration=0,resultAnimation=null;
+ let molecules=null,motionQuery=null,motionEnabled=true;
+ const motionKey='gate-ec.rank.molecular-motion';
+ try{motionEnabled=globalThis.localStorage?.getItem(motionKey)!=='off';}catch{}
+ const reducedMotion=()=>Boolean((motionQuery??globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'))?.matches);
+ const motionState=()=>reducedMotion()?'reduced':motionEnabled?'on':'paused';
  const doc=()=>typeof document==='undefined'?null:document;
  const root=()=>doc()?.querySelector?.('[data-rank-root]')??null;
  const active=()=>state.scenarios.find(scenario=>scenario.id===state.active)??state.scenarios[0];
@@ -190,13 +196,40 @@ export function createRankWorkspace(bridge){
   if(!item?.result)return '<p class="rank-context">Enter supported marks to compare the same input across the preserved year-specific models. No candidate history is inferred.</p>';
   return '<div class="rank-history-strip">'+historicalComparison(item.result.marks,state.category).slice().reverse().map(row=>'<button type="button" class="rank-history-item '+(String(row.year)===state.year&&(row.year!==2027||Number(state.toughness)===0)?'is-current':'')+'" data-rank-action="year" data-rank-year="'+row.year+'" aria-label="'+E(row.year+(row.year===2027?' hypothetical baseline, toughness zero':'')+(row.estimate?': approximate AIR '+row.estimate.rank:': unavailable, '+row.error))+'"><span>'+row.year+(row.year===2027?' · baseline':'')+'</span><strong>'+(row.estimate?number(row.estimate.rank):'—')+'</strong><small>'+(row.estimate?E(row.estimate.evidenceLabel):'Outside supported marks')+'</small></button>').join('')+'</div><p class="rank-context">Same marks, different historical inputs. Select a year to inspect that model. The 2027 card uses hypothetical baseline toughness (zero); 2026 has a restricted supported marks range.</p>';
  }
+ function motionAttributes(){
+  const mode=motionState();
+  return {mode,pressed:mode==='on',label:{on:'On',paused:'Off',reduced:'Reduced'}[mode],
+   title:mode==='reduced'?'Following your device’s reduced-motion setting':mode==='on'?'Pause molecular motion':'Resume molecular motion'};
+ }
+ function masthead(){
+  const motion=motionAttributes();
+  return '<div class="rank-masthead"><div class="rank-masthead-copy"><div data-rank-heading-slot></div><p>Explore how your marks translate to an estimated all-India rank.</p>'+
+   '<button type="button" data-rank-action="motion" data-rank-motion aria-label="Molecular motion" aria-pressed="'+motion.pressed+'" title="'+motion.title+'" '+(motion.mode==='reduced'?'disabled':'')+'><span class="rank-motion-indicator" aria-hidden="true"></span>Molecular motion <span data-rank-motion-label>'+motion.label+'</span></button></div><div class="rank-specimen" data-rank-specimen aria-hidden="true"><span class="rank-rotate-hint">Hover or hold to rotate</span></div></div>';
+ }
+ function syncMotionControl(){
+  const element=root(),button=element?.querySelector?.('[data-rank-motion]');
+  if(!button)return;
+  const motion=motionAttributes();
+  element.dataset.rankMotionState=motion.mode;
+  button.setAttribute('aria-pressed',String(motion.pressed));
+  button.disabled=motion.mode==='reduced';
+  button.title=motion.title;
+  button.querySelector('[data-rank-motion-label]').textContent=motion.label;
+  if(!motion.pressed){resultAnimation?.cancel?.();resultAnimation=null;}
+  updateMolecules(activeEvaluation());
+ }
+ function updateMolecules(item){
+  molecules?.update({marks:item?.result?.marks??null,year:Number(state.year),scenario:state.active,motion:motionEnabled});
+ }
+ const overlayControl=()=>select('referenceYear','Overlay reference year',[['','No overlay'],...SUPPORTED_YEARS.filter(year=>String(year)!==state.year).slice().reverse().map(year=>[year,year+(year===2027?' · hypothetical':'')])],state.referenceYear);
  function render(careerLinks=''){
   loadParams();
   const programmeParams=rankHandoff(activeEvaluation()?.result)?.admissions??{};
   const journey=typeof careerLinks==='function'?careerLinks(programmeParams):careerLinks;
-  return '<div class="career-workspace rank-workspace" data-rank-root data-rank-scenario="'+state.active+'"><div class="rank-workbench"><section class="rank-result-panel" aria-labelledby="rank-estimate-title"><span class="rank-result-pulse" data-rank-pulse aria-hidden="true"></span><div class="rank-result-content" data-rank-region="result">'+resultHtml()+'</div></section><section class="rank-input-panel" aria-labelledby="rank-input-title">'+controls()+'</section></div>'+
+  return '<div class="career-workspace rank-workspace rank-molecular-workspace" data-rank-root data-rank-scenario="'+state.active+'" data-rank-motion-state="'+motionState()+'"><div class="rank-molecular-layer" aria-hidden="true"><canvas data-rank-molecules></canvas></div>'+masthead()+
+   '<div class="rank-workbench"><section class="rank-result-panel" aria-labelledby="rank-estimate-title"><span class="rank-result-pulse" data-rank-pulse aria-hidden="true"></span><div class="rank-result-content" data-rank-region="result">'+resultHtml()+'</div></section><section class="rank-input-panel" aria-labelledby="rank-input-title">'+controls()+'</section></div>'+
    '<section class="rank-scenarios-section" aria-labelledby="rankScenariosTitle"><div class="rank-section-heading"><h2 id="rankScenariosTitle">Compare scenarios</h2><p>Same reference year and category. Rank differences are measured against Scenario A.</p></div><div class="rank-scenario-grid" data-rank-region="scenarios">'+scenarioCards()+'</div></section>'+
-   '<section class="panel rank-relationship-panel"><div class="panel-head"><div><h2>Marks to estimated AIR</h2><p class="panel-description">Compare your scenarios with a reference year.</p></div><div class="rank-reference-control">'+select('referenceYear','Overlay reference year',[['','No overlay'],...SUPPORTED_YEARS.filter(year=>String(year)!==state.year).slice().reverse().map(year=>[year,year+(year===2027?' · hypothetical':'')])],state.referenceYear)+'</div></div><div class="rank-plot-legend"><span><i class="rank-legend-model"></i>'+E(state.year)+' model</span><span><i class="rank-legend-reference"></i>Optional reference model</span><span><i class="rank-legend-scenario"></i>Scenario + marks sensitivity</span><span><i class="rank-legend-anchor"></i>Supplied AIR 1 reference</span></div><div class="rank-plot-host" data-rank-region="plot">'+plotHtml()+'</div><div class="panel-foot">The curve shows calculated estimates. Circle markers represent your scenarios, and the square is a supplied historical reference. Focus or hover on a marker for its values.</div></section>'+
+   '<section class="panel rank-relationship-panel"><div class="panel-head"><div><h2>Marks to estimated AIR</h2><p class="panel-description">Compare your scenarios with a reference year.</p></div><div class="rank-reference-control" data-rank-region="reference-control">'+overlayControl()+'</div></div><div class="rank-plot-legend"><span><i class="rank-legend-model"></i><span data-rank-model-year>'+E(state.year)+' model</span></span><span><i class="rank-legend-reference"></i>Optional reference model</span><span><i class="rank-legend-scenario"></i>Scenario + marks sensitivity</span><span><i class="rank-legend-anchor"></i>Supplied AIR 1 reference</span></div><div class="rank-plot-host" data-rank-region="plot">'+plotHtml()+'</div><div class="panel-foot">The curve shows calculated estimates. Circle markers represent your scenarios, and the square is a supplied historical reference. Focus or hover on a marker for its values.</div></section>'+
    '<section class="rank-history-section"><div class="rank-section-heading"><h2>The same marks across years</h2></div><div data-rank-region="history">'+historyHtml()+'</div></section>'+
    '<details class="rank-methodology"><summary>'+icon('circle-help')+' Method, sensitivity and source evidence '+icon('chevron-down')+'</summary><div class="rank-method-grid"><div><h3>What the estimate means</h3><p>2023–2025 interpolate supplied report-derived bins. Earlier years use difficulty-matched anchors. Central AIR is the preserved integer estimate, not an official candidate result.</p>'+source(SOURCE_LINKS.gate2025,'Official 2025 report')+'</div><div><h3>What the range means</h3><p>±0.75 marks is applied by the existing engine to report marks sensitivity. This is not a confidence interval, admission probability or calibrated future forecast. Score /1000 is a model approximation, distinct from marks /100 and AIR.</p></div><div><h3>Coverage and limitations</h3><p>2026 uses a non-official reconstructed curve from 21 to 89.67 marks. 2027 toughness settings are hypothetical. Preserved inputs are not independently certified in this interface.</p>'+source(SOURCE_LINKS.gate,'Official archive')+'<small>Reference dataset: '+E(CAREER_DATA_VERSION)+'</small></div></div></details>'+
    '<div class="rank-next-actions"><a class="text-link" data-rank-programmes href="'+E(programmeHref('admissions',programmeParams))+'">Find programmes by GATE score '+icon('arrow-right')+'</a>'+journey+'</div><p class="rank-sr-only" data-rank-announcement role="status" aria-live="polite" aria-atomic="true"></p></div>';
@@ -213,7 +246,7 @@ export function createRankWorkspace(bridge){
  function setRegion(name,html){const node=root()?.querySelector?.('[data-rank-region="'+name+'"]');if(node&&node.innerHTML!==html)node.innerHTML=html;}
  function flashResult(){
   resultAnimation?.cancel?.();resultAnimation=null;
-  if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  if(!motionEnabled||reducedMotion())return;
   const layer=root()?.querySelector?.('[data-rank-pulse]');
   resultAnimation=layer?.animate?.([{opacity:.9,transform:'scale(1)'},{opacity:0,transform:'scale(1.05)'}],{duration:260,easing:'ease-out'});
  }
@@ -277,6 +310,7 @@ export function createRankWorkspace(bridge){
  function refresh({fullPlot=false,focusScenario=false}={}){
   const element=root();if(!element){bridge.render();return;}
   const items=evaluations(),current=items.find(item=>item.id===state.active);
+  updateMolecules(current);
   syncProgrammeLinks(element,current?.result);
   syncInputs(current);setRegion('tabs',scenarioTabs());updateResult(current);setRegion('preview',quickPreview(current));setRegion('scenarios',scenarioCards(items));setRegion('history',historyHtml(current));
   setRegion('error',validationHtml(current));
@@ -293,10 +327,40 @@ export function createRankWorkspace(bridge){
  }
  function afterRender(){
   const element=root();if(!element)return;
+  if(element!==observedRoot){
+   unmount();
+   observedRoot=element;
+   motionQuery=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')??null;
+   motionQuery?.addEventListener?.('change',syncMotionControl);
+   molecules=createRankMolecules(element);
+   syncMotionControl();
+  }
   const item=activeEvaluation();syncInputs(item);setRegion('error',validationHtml(item));
   const plot=element.querySelector('.rank-plot-host'),width=Math.max(280,Math.round(plot?.clientWidth||state.chartWidth));
   if(Math.abs(width-state.chartWidth)>1){state.chartWidth=width;setRegion('plot',plotHtml());}
-  if(element!==observedRoot){resizeObserver?.disconnect();observedRoot=element;if(typeof globalThis.ResizeObserver==='function'&&plot){resizeObserver=new ResizeObserver(entries=>{if(root()!==element)return;const next=Math.max(280,Math.round(entries[0].contentRect.width));if(Math.abs(next-state.chartWidth)>1){state.chartWidth=next;setRegion('plot',plotHtml());}});resizeObserver.observe(plot);}}
+  if(!resizeObserver&&typeof globalThis.ResizeObserver==='function'&&plot){resizeObserver=new ResizeObserver(entries=>{if(root()!==element)return;const next=Math.max(280,Math.round(entries[0].contentRect.width));if(Math.abs(next-state.chartWidth)>1){state.chartWidth=next;setRegion('plot',plotHtml());}});resizeObserver.observe(plot);}
+ }
+ function unmount(){
+  if(!observedRoot&&frame===null)return;
+  if(frame!==null){globalThis.cancelAnimationFrame?.(frame);frame=null;}
+  clearTimeout(announcementTimer);
+  resizeObserver?.disconnect();resizeObserver=null;
+  resultAnimation?.cancel?.();resultAnimation=null;
+  motionQuery?.removeEventListener?.('change',syncMotionControl);motionQuery=null;
+  molecules?.destroy();molecules=null;observedRoot=null;
+ }
+ function refreshSettings(yearChanged){
+  const element=root();
+  if(!element){bridge.render();return;}
+  const focused=doc().activeElement?.dataset;
+  if(yearChanged){
+   element.querySelector('.rank-input-form').outerHTML=controls();
+   setRegion('reference-control',overlayControl());
+   element.querySelector('[data-rank-model-year]').textContent=state.year+' model';
+  }
+  refresh({fullPlot:true});
+  if(yearChanged&&focused?.rankField)element.querySelector('[data-rank-field="'+focused.rankField+'"]')?.focus({preventScroll:true});
+  if(yearChanged&&focused?.rankYear)element.querySelector('[data-rank-year="'+state.year+'"]')?.focus({preventScroll:true});
  }
  function handleInput(event){
   const target=event.target;if(!target?.dataset?.rankField||!['marks','slider','flow'].includes(target.dataset.rankField))return false;
@@ -310,7 +374,7 @@ export function createRankWorkspace(bridge){
   if(field==='referenceYear'){refresh({fullPlot:true});return true;}
   if(Number(state.year)!==2027)state.toughness='0';
   if(state.referenceYear===state.year)state.referenceYear='';
-  bridge.render();return true;
+  refreshSettings(field==='year');return true;
  }
  function handleSubmit(event){
   if(event.target?.dataset?.careerForm!=='rank'&&!event.target?.matches?.('[data-career-form="rank"]'))return false;
@@ -332,6 +396,14 @@ export function createRankWorkspace(bridge){
  function handleClick(event){
   const button=event.target?.closest?.('[data-rank-action],[data-career-save-estimate],[data-career-admission-link],[data-career-psu-link]');if(!button)return false;
   const action=button.dataset?.rankAction??(button.hasAttribute?.('data-career-save-estimate')?'save':button.hasAttribute?.('data-career-admission-link')?'admissions':button.hasAttribute?.('data-career-psu-link')?'psu':'');
+  if(action==='motion'){
+   if(!reducedMotion()){
+    motionEnabled=!motionEnabled;
+    try{globalThis.localStorage?.setItem(motionKey,motionEnabled?'on':'off');}catch{}
+    syncMotionControl();
+   }
+   return true;
+  }
   if(!['save','admissions','psu','add','activate','remove','reset','year','example'].includes(action))return false;
   if(action==='save')return saveEstimate();
   if(action==='admissions'||action==='psu'){const handoff=rankHandoff(activeEvaluation()?.result);if(handoff)bridge.navigate(action==='admissions'?'opportunities':'psu-evidence',handoff[action]);return true;}
@@ -348,7 +420,7 @@ export function createRankWorkspace(bridge){
   }
   if(action==='activate'){const id=button.dataset?.rankId;if(!state.scenarios.some(item=>item.id===id))return false;state.active=id;}
   if(action==='remove'){const id=button.dataset?.rankId;if(id==='A'||!state.scenarios.some(item=>item.id===id))return false;state.scenarios=state.scenarios.filter(item=>item.id!==id);if(state.active===id)state.active='A';}
-  if(action==='year'){const year=String(button.dataset?.rankYear);if(!SUPPORTED_YEARS.includes(Number(year)))return false;state.year=year;state.toughness='0';state.revision++;bridge.render();return true;}
+  if(action==='year'){const year=String(button.dataset?.rankYear);if(!SUPPORTED_YEARS.includes(Number(year)))return false;state.year=year;state.toughness='0';if(state.referenceYear===year)state.referenceYear='';state.revision++;refreshSettings(true);return true;}
   state.revision++;state.message='';refresh({focusScenario:action!=='activate'||!button.hasAttribute?.('data-rank-marker')});return true;
  }
  function handleKeyDown(event){
@@ -357,5 +429,5 @@ export function createRankWorkspace(bridge){
   event.preventDefault?.();return handleClick({...event,target});
  }
  function resetUser(){saveGeneration++;state.revision++;state.saving=false;state.message='';}
- return {render,handleInput,handleChange,handleClick,handleSubmit,handleKeyDown,afterRender,resetUser};
+ return {render,handleInput,handleChange,handleClick,handleSubmit,handleKeyDown,afterRender,unmount,resetUser};
 }

@@ -230,3 +230,34 @@ test('rank styling uses shared themes and disables bounded motion for reduced-mo
  assert.match(css,/var\(--chart-series-1\)/);assert.match(css,/var\(--color-control-border\)/);
  assert(!/#[0-9a-f]{3,8}\b/i.test(css),'no hard-coded palette is introduced');
 });
+
+test('molecular motion preference survives resets and reloads and honors the device setting',()=>{
+ const previousStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ const previousMedia=globalThis.matchMedia,preferences=new Map();
+ let reduced=false;
+ try{
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+   getItem:key=>preferences.get(key)??null,setItem:(key,value)=>preferences.set(key,value)
+  }});
+  globalThis.matchMedia=()=>({matches:reduced});
+  const rank=fixture('marks=55&year=2025').workspace;
+  assert.match(rank.render(),/data-rank-motion-state="on"/);
+  rank.handleClick(action('motion'));
+  assert.match(rank.render(),/data-rank-motion-state="paused"/);
+  assert.match(rank.render(),/class="career-rank-number rank-primary-number">550</);
+  rank.handleClick(action('reset'));
+  assert.match(rank.render(),/data-rank-motion-state="paused"/);
+  const reopened=fixture().workspace;
+  assert.match(reopened.render(),/data-rank-motion-state="paused"/);
+  reopened.handleClick(action('motion'));
+  reduced=true;
+  assert.match(reopened.render(),/data-rank-motion-state="reduced"/);
+  assert.match(reopened.render(),/data-rank-motion[^>]+disabled/);
+  reopened.handleClick(action('motion'));
+  reduced=false;
+  assert.match(reopened.render(),/data-rank-motion-state="on"/);
+ }finally{
+  if(previousStorage)Object.defineProperty(globalThis,'localStorage',previousStorage);else delete globalThis.localStorage;
+  if(previousMedia)globalThis.matchMedia=previousMedia;else delete globalThis.matchMedia;
+ }
+});

@@ -23,6 +23,7 @@ export function createCareerFeature(bridge){
   handleInput:event=>delegate('handleInput',event),handleChange:event=>delegate('handleChange',event),
   handleClick:event=>delegate('handleClick',event),handleSubmit:event=>delegate('handleSubmit',event),
   handleKeyDown:event=>delegate('handleKeyDown',event),
+  leaveRank:rank.unmount,
   afterRender(route){if(route==='rank')rank.afterRender?.(route);else if(route==='admissions'||route==='institutes')admissions.afterRender?.(route);},
   resetUser(){for(const module of modules)module.resetUser?.();}
  };

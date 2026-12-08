@@ -550,6 +550,7 @@ render = function() {
   const evidence=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?studyView?.labTopicHtml?.(labTopic)||'':'')+(view==='evidence'?studyView?.methodologyHtml()||'':'');
   const definitions=view==='lab'?studyView?.helpHtml(view)||'':'';
   $('#content').innerHTML=(research?navigation+evidence:evidence+navigation)+(paperExplorerRoutes.has(view)?paperExplorer():'')+routeFunctions[view]()+definitions;
+  if(view==='rank')document.querySelector('[data-rank-heading-slot]')?.replaceWith?.($('#title'));
   updateContext();
   hydratePanels();
   window.TerminalVisualization.apply(document.querySelector('#content'),theme);

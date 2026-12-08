@@ -65,6 +65,7 @@ for(const feature of features){
 }
 base.installQuestionFilter(rows=>pyq.filterRows(rows));base.decorateInspector(id=>pyq.decorateInspector(id));
 host={lastRoute:null,afterRender(route){
+ if(route!=='rank')career.leaveRank();
  if(route!=='questions')pyq.leaveQuestions?.();
  for(const feature of features)if(feature.renderers?.[route])feature.afterRender?.(route);
  if(this.lastRoute===route)return;this.lastRoute=route;
