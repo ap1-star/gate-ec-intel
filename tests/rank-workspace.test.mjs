@@ -62,7 +62,7 @@ test('rank handoffs preserve units and model provenance without treating exam ye
  assert.equal('year' in links.psu,false);assert.equal('marks' in links.psu,false);assert.equal(rankHandoff(null),null);
 });
 
-test('the liquid profile scrubs the real rank model, exposes the selected cutoff and compares scenarios',()=>{
+test('the marks trace scrubs the real rank model, exposes the selected cutoff and compares scenarios',()=>{
  const {workspace}=fixture('year=2025&marks=55&scenarioB=65');
  const profile=()=>workspace.render().match(/<figure class="rank-flow"[\s\S]*?<\/figure>/)?.[0]??'';
  const position=html=>html.match(/class="rank-flow-bead" style="transform:translate\(([^)]+)\)/)?.[1];
@@ -88,7 +88,7 @@ test('the liquid profile scrubs the real rank model, exposes the selected cutoff
  assert(!profile().includes('rank-flow-bead'),'invalid marks clear the active selection');
 });
 
-test('the liquid profile respects year-specific boundaries and shows an unselected curve before input',()=>{
+test('the marks trace respects year-specific boundaries and shows an unselected curve before input',()=>{
  const {workspace}=fixture('year=2026');
  const figure=()=>workspace.render().match(/<figure class="rank-flow"[\s\S]*?<\/figure>/)?.[0]??'';
  let html=figure();
@@ -231,7 +231,7 @@ test('rank styling uses shared themes and disables bounded motion for reduced-mo
  assert(!/#[0-9a-f]{3,8}\b/i.test(css),'no hard-coded palette is introduced');
 });
 
-test('molecular motion preference survives resets and reloads and honors the device setting',()=>{
+test('circuit animation honors the previous motion preference, resets, reloads and device settings',()=>{
  const previousStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
  const previousMedia=globalThis.matchMedia,preferences=new Map();
  let reduced=false;
@@ -240,9 +240,11 @@ test('molecular motion preference survives resets and reloads and honors the dev
    getItem:key=>preferences.get(key)??null,setItem:(key,value)=>preferences.set(key,value)
   }});
   globalThis.matchMedia=()=>({matches:reduced});
+  preferences.set('gate-ec.rank.molecular-motion','off');
   const rank=fixture('marks=55&year=2025').workspace;
-  assert.match(rank.render(),/data-rank-motion-state="on"/);
-  rank.handleClick(action('motion'));
+  assert.match(rank.render(),/aria-label="Circuit animation"/);
+  assert.match(rank.render(),/data-rank-circuit-field/);
+  assert.match(rank.render(),/data-rank-schematic/);
   assert.match(rank.render(),/data-rank-motion-state="paused"/);
   assert.match(rank.render(),/class="career-rank-number rank-primary-number">550</);
   rank.handleClick(action('reset'));
@@ -250,6 +252,8 @@ test('molecular motion preference survives resets and reloads and honors the dev
   const reopened=fixture().workspace;
   assert.match(reopened.render(),/data-rank-motion-state="paused"/);
   reopened.handleClick(action('motion'));
+  assert.equal(preferences.get('gate-ec.rank.motion'),'on');
+  assert.match(fixture().workspace.render(),/data-rank-motion-state="on"/);
   reduced=true;
   assert.match(reopened.render(),/data-rank-motion-state="reduced"/);
   assert.match(reopened.render(),/data-rank-motion[^>]+disabled/);

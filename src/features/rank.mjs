@@ -1,5 +1,6 @@
 import {predictRank,rankSeries,historicalComparison,REFERENCE,SUPPORTED_YEARS,CATEGORIES,SOURCE_LINKS,safeSourceUrl,CAREER_DATA_VERSION} from '../domains/career/index.mjs';
-import {createRankMolecules} from './rank-molecules.mjs';
+import {createRankCircuit} from './rank-circuit.mjs';
+import {rankSchematicHtml,mountRankSchematic} from './rank-schematic.mjs';
 
 // The presentation consumes the preserved predictor. No model or reference input is changed here.
 export const RANK_SCENARIO_IDS=Object.freeze(['A','B','C']);
@@ -76,9 +77,13 @@ export function createRankWorkspace(bridge){
  const {C,icon}=bridge,E=C.escape;
  const fresh=()=>({year:'2025',category:'GEN',toughness:'0',scenarios:[{id:'A',marks:''}],active:'A',referenceYear:'',params:null,message:'',saving:false,revision:0,chartWidth:760});
  let state=fresh(),frame=null,announcementTimer=null,resizeObserver=null,observedRoot=null,saveGeneration=0,resultAnimation=null;
- let molecules=null,motionQuery=null,motionEnabled=true;
- const motionKey='gate-ec.rank.molecular-motion';
- try{motionEnabled=globalThis.localStorage?.getItem(motionKey)!=='off';}catch{}
+ let circuitField=null,schematic=null,motionQuery=null,motionEnabled=true;
+ const motionKey='gate-ec.rank.motion';
+ try{
+  const storage=globalThis.localStorage;
+  // Respect the preference saved by the previous Rank design until the next toggle.
+  motionEnabled=(storage?.getItem(motionKey)??storage?.getItem('gate-ec.rank.molecular-motion'))!=='off';
+ }catch{}
  const reducedMotion=()=>Boolean((motionQuery??globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'))?.matches);
  const motionState=()=>reducedMotion()?'reduced':motionEnabled?'on':'paused';
  const doc=()=>typeof document==='undefined'?null:document;
@@ -124,7 +129,7 @@ export function createRankWorkspace(bridge){
   const result=item?.result;
   return '<span>Estimated AIR</span><strong>'+(result?number(result.rank):'—')+'</strong>';
  }
- function liquidProfile(items){
+ function marksProfile(items){
   let model;
   try{model=flowProfile(state.year,state.category,state.toughness,items);}
   catch{return '<p class="rank-context">The marks profile is unavailable for these settings.</p>';}
@@ -136,12 +141,10 @@ export function createRankWorkspace(bridge){
   const pointer=marker=>'translate('+marker.x+'px,'+marker.y+'px)';
   return '<figure class="rank-flow" data-rank-flow><figcaption><span class="rank-flow-title">Marks profile <small>'+E(state.year)+'</small></span><span class="rank-flow-gap">'+E(caption)+'</span></figcaption>'+
    '<div class="rank-flow-stage"><svg viewBox="0 0 480 136" preserveAspectRatio="none" aria-hidden="true" focusable="false">'+
-   '<defs><linearGradient id="rankFlowBody" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop class="rank-flow-glint"/><stop class="rank-flow-pigment" offset=".48"/><stop class="rank-flow-depth" offset="1"/></linearGradient><radialGradient id="rankFlowLight"><stop class="rank-flow-glint" stop-opacity=".86"/><stop class="rank-flow-pigment" offset="1" stop-opacity="0"/></radialGradient><clipPath id="rankFlowBasin"><path d="'+model.area+'"/></clipPath><path id="rankFlowEdge" d="'+model.line+'"/></defs>'+
-   '<g class="rank-flow-grid"><path d="M10 9H470 M10 46H470 M10 84H470 M10 121H470"/></g>'+
-   '<g clip-path="url(#rankFlowBasin)"><rect class="rank-flow-base" width="480" height="136"/>'+
-   '<g class="rank-flow-wash" style="clip-path:inset(0 '+(100-(selected?.x??0)/480*100)+'% 0 0)"><rect width="480" height="136" fill="url(#rankFlowBody)"/>'+
-   '<g class="rank-flow-ridges">'+[6,14,25,39,56,78].map(offset=>'<use href="#rankFlowEdge" transform="translate(0 '+offset+')"/>').join('')+'</g>'+
-   (selected?'<ellipse class="rank-flow-light" style="transform:'+pointer(selected)+'" rx="91" ry="43" fill="url(#rankFlowLight)"/>':'')+'</g></g>'+
+   '<defs><pattern id="rankTraceGrid" width="46" height="28" x="10" y="9" patternUnits="userSpaceOnUse"><path class="rank-flow-grid" d="M0 28V0H46"/><path class="rank-flow-ticks" d="M23 0v2 M0 14h2"/></pattern><path id="rankFlowEdge" d="'+model.line+'"/></defs>'+
+   '<rect x="10" y="9" width="460" height="112" fill="url(#rankTraceGrid)"/>'+
+   '<path class="rank-flow-wash" d="'+model.area+'" style="clip-path:inset(0 '+(100-(selected?.x??0)/480*100)+'% 0 0)"/>'+
+   '<use class="rank-trace-glow" href="#rankFlowEdge"/>'+
    '<use class="rank-flow-outline" href="#rankFlowEdge"/>'+
    (model.cutoffX===null?'':'<path class="rank-flow-cutoff" d="M'+model.cutoffX+' 3V136"/>')+
    markers.filter(marker=>marker!==selected).map(marker=>'<g class="rank-flow-peer" style="transform:'+pointer(marker)+';'+scenarioColor(marker.id)+'"><circle r="4"/><title>Scenario '+marker.id+' · AIR '+number(marker.rank)+'</title></g>').join('')+
@@ -154,7 +157,7 @@ export function createRankWorkspace(bridge){
  function resultHtml(item=activeEvaluation()){
   const result=item?.result;
   const heading='<h2 id="rank-estimate-title" class="rank-eyebrow">Estimated all-India rank</h2>';
-  const flow=liquidProfile(evaluations());
+  const flow=marksProfile(evaluations());
   if(!result)return '<div class="rank-result-hero rank-empty-result">'+heading+'<p class="rank-empty-number" aria-hidden="true">—</p><h3>'+(item?.error?'This scenario is outside the supported inputs':'Enter a marks scenario')+'</h3><p>'+(item?.error?'Correct the highlighted input to calculate an estimate.':'Drag the profile or enter marks to see your estimate.')+'</p><p class="rank-live-message" role="status">'+E(state.message)+'</p></div>'+flow;
   const support=rankInputSupport(state.year),span=support.maximum-support.minimum,low=Math.max(support.minimum,result.marks-.75),high=Math.min(support.maximum,result.marks+.75);
   const at=value=>(value-support.minimum)/span*100;
@@ -199,12 +202,12 @@ export function createRankWorkspace(bridge){
  function motionAttributes(){
   const mode=motionState();
   return {mode,pressed:mode==='on',label:{on:'On',paused:'Off',reduced:'Reduced'}[mode],
-   title:mode==='reduced'?'Following your device’s reduced-motion setting':mode==='on'?'Pause molecular motion':'Resume molecular motion'};
+   title:mode==='reduced'?'Following your device’s reduced-motion setting':mode==='on'?'Pause circuit animation':'Resume circuit animation'};
  }
  function masthead(){
   const motion=motionAttributes();
-  return '<div class="rank-masthead"><div class="rank-masthead-copy"><div data-rank-heading-slot></div><p>Explore how your marks translate to an estimated all-India rank.</p>'+
-   '<button type="button" data-rank-action="motion" data-rank-motion aria-label="Molecular motion" aria-pressed="'+motion.pressed+'" title="'+motion.title+'" '+(motion.mode==='reduced'?'disabled':'')+'><span class="rank-motion-indicator" aria-hidden="true"></span>Molecular motion <span data-rank-motion-label>'+motion.label+'</span></button></div><div class="rank-specimen" data-rank-specimen aria-hidden="true"><span class="rank-rotate-hint">Hover or hold to rotate</span></div></div>';
+  return '<div class="rank-masthead"><div class="rank-masthead-copy"><div data-rank-heading-slot></div><p>Compare your marks and estimated all-India rank across exam years.</p>'+
+   '<button type="button" data-rank-action="motion" data-rank-motion aria-label="Circuit animation" aria-pressed="'+motion.pressed+'" title="'+motion.title+'" '+(motion.mode==='reduced'?'disabled':'')+'><span class="rank-motion-indicator" aria-hidden="true"></span>Circuit animation <span data-rank-motion-label>'+motion.label+'</span></button></div>'+rankSchematicHtml()+'</div>';
  }
  function syncMotionControl(){
   const element=root(),button=element?.querySelector?.('[data-rank-motion]');
@@ -216,17 +219,19 @@ export function createRankWorkspace(bridge){
   button.title=motion.title;
   button.querySelector('[data-rank-motion-label]').textContent=motion.label;
   if(!motion.pressed){resultAnimation?.cancel?.();resultAnimation=null;}
-  updateMolecules(activeEvaluation());
+  syncCircuit(activeEvaluation());
  }
- function updateMolecules(item){
-  molecules?.update({marks:item?.result?.marks??null,year:Number(state.year),scenario:state.active,motion:motionEnabled});
+ function syncCircuit(item){
+  const signal={marks:item?.result?.marks??null,year:Number(state.year),scenario:state.active,motion:motionState()==='on'};
+  circuitField?.update(signal);
+  schematic?.update(signal);
  }
  const overlayControl=()=>select('referenceYear','Overlay reference year',[['','No overlay'],...SUPPORTED_YEARS.filter(year=>String(year)!==state.year).slice().reverse().map(year=>[year,year+(year===2027?' · hypothetical':'')])],state.referenceYear);
  function render(careerLinks=''){
   loadParams();
   const programmeParams=rankHandoff(activeEvaluation()?.result)?.admissions??{};
   const journey=typeof careerLinks==='function'?careerLinks(programmeParams):careerLinks;
-  return '<div class="career-workspace rank-workspace rank-molecular-workspace" data-rank-root data-rank-scenario="'+state.active+'" data-rank-motion-state="'+motionState()+'"><div class="rank-molecular-layer" aria-hidden="true"><canvas data-rank-molecules></canvas></div>'+masthead()+
+  return '<div class="career-workspace rank-workspace" data-rank-root data-rank-scenario="'+state.active+'" data-rank-motion-state="'+motionState()+'"><div class="rank-circuit-layer" aria-hidden="true"><canvas data-rank-circuit-field></canvas></div>'+masthead()+
    '<div class="rank-workbench"><section class="rank-result-panel" aria-labelledby="rank-estimate-title"><span class="rank-result-pulse" data-rank-pulse aria-hidden="true"></span><div class="rank-result-content" data-rank-region="result">'+resultHtml()+'</div></section><section class="rank-input-panel" aria-labelledby="rank-input-title">'+controls()+'</section></div>'+
    '<section class="rank-scenarios-section" aria-labelledby="rankScenariosTitle"><div class="rank-section-heading"><h2 id="rankScenariosTitle">Compare scenarios</h2><p>Same reference year and category. Rank differences are measured against Scenario A.</p></div><div class="rank-scenario-grid" data-rank-region="scenarios">'+scenarioCards()+'</div></section>'+
    '<section class="panel rank-relationship-panel"><div class="panel-head"><div><h2>Marks to estimated AIR</h2><p class="panel-description">Compare your scenarios with a reference year.</p></div><div class="rank-reference-control" data-rank-region="reference-control">'+overlayControl()+'</div></div><div class="rank-plot-legend"><span><i class="rank-legend-model"></i><span data-rank-model-year>'+E(state.year)+' model</span></span><span><i class="rank-legend-reference"></i>Optional reference model</span><span><i class="rank-legend-scenario"></i>Scenario + marks sensitivity</span><span><i class="rank-legend-anchor"></i>Supplied AIR 1 reference</span></div><div class="rank-plot-host" data-rank-region="plot">'+plotHtml()+'</div><div class="panel-foot">The curve shows calculated estimates. Circle markers represent your scenarios, and the square is a supplied historical reference. Focus or hover on a marker for its values.</div></section>'+
@@ -310,7 +315,7 @@ export function createRankWorkspace(bridge){
  function refresh({fullPlot=false,focusScenario=false}={}){
   const element=root();if(!element){bridge.render();return;}
   const items=evaluations(),current=items.find(item=>item.id===state.active);
-  updateMolecules(current);
+  syncCircuit(current);
   syncProgrammeLinks(element,current?.result);
   syncInputs(current);setRegion('tabs',scenarioTabs());updateResult(current);setRegion('preview',quickPreview(current));setRegion('scenarios',scenarioCards(items));setRegion('history',historyHtml(current));
   setRegion('error',validationHtml(current));
@@ -332,7 +337,8 @@ export function createRankWorkspace(bridge){
    observedRoot=element;
    motionQuery=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')??null;
    motionQuery?.addEventListener?.('change',syncMotionControl);
-   molecules=createRankMolecules(element);
+   circuitField=createRankCircuit(element);
+   schematic=mountRankSchematic(element.querySelector('[data-rank-schematic]'));
    syncMotionControl();
   }
   const item=activeEvaluation();syncInputs(item);setRegion('error',validationHtml(item));
@@ -347,7 +353,8 @@ export function createRankWorkspace(bridge){
   resizeObserver?.disconnect();resizeObserver=null;
   resultAnimation?.cancel?.();resultAnimation=null;
   motionQuery?.removeEventListener?.('change',syncMotionControl);motionQuery=null;
-  molecules?.destroy();molecules=null;observedRoot=null;
+  circuitField?.destroy();circuitField=null;
+  schematic?.destroy();schematic=null;observedRoot=null;
  }
  function refreshSettings(yearChanged){
   const element=root();
