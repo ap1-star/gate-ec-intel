@@ -1,4 +1,5 @@
 import {buildPreparationDashboard} from './preparation-dashboard-model.mjs';
+import {buildMarksStudyPriorities} from '../domains/study-priorities.mjs';
 
 const number = new Intl.NumberFormat('en-IN', {maximumFractionDigits: 2});
 const calendarDate = new Intl.DateTimeFormat('en-IN', {dateStyle: 'medium', timeZone: 'UTC'});
@@ -22,6 +23,7 @@ const destinations = new Set(['dashboard', 'planner', 'study-plan', 'questions',
 
 export function createPreparationHomeFeature(bridge, personal) {
   const C = bridge.C, E = C.escape, icon = bridge.icon || C.icon;
+  let historicalModel, selectedYear = null;
   const href = ({route, params = {}}) => {
     const query = new URLSearchParams(params).toString();
     return '#' + (destinations.has(route) ? route : 'planner') + (query ? '?' + query : '');
@@ -37,6 +39,39 @@ export function createPreparationHomeFeature(bridge, personal) {
     '<li><a href="#' + route + '">' + icon(symbol) + '<span><strong>' + E(name) + '</strong><small>' +
     E(description) + '</small></span>' + icon('arrow-up-right') + '</a></li>').join('') + '</ul>';
 
+  function paperMix(previousYear = null) {
+    historicalModel ??= buildMarksStudyPriorities(bridge.questions?.() || []);
+    const {years, coreRows, basis} = historicalModel;
+    if (!years.length || !coreRows.length) return empty('Historical core-subject records are unavailable.');
+    const year = selectedYear ?? years.at(-1);
+    const field = basis === 'marks' ? 'marks' : 'questionCount';
+    const unit = basis === 'marks' ? 'marks' : 'questions';
+    const paper = coreRows.map(row => ({
+      subject: row.subject,
+      annual: row.annual.find(item => item.year === year),
+      previous: row.annual.find(item => item.year === previousYear),
+    })).sort((a, b) => b.annual[field] - a.annual[field] || a.subject.localeCompare(b.subject, 'en'));
+    const peak = Math.max(1, ...paper.map(row => row.annual[field]));
+    const earlierPeak = Math.max(1, ...paper.map(row => row.previous?.[field] ?? 0));
+    const leader = paper[0].annual[field];
+    const leading = paper.filter(row => row.annual[field] === leader).map(row => row.subject);
+    const description = leader === 0 ? 'No core-subject questions in this year.' :
+      leading.join(' and ') + (leading.length > 1 ? ' tied at ' : ' led with ') + format(leader) + ' ' + unit + '.';
+    const options = years.map(value => '<button type="button" data-prep-paper-year="' + value + '" aria-pressed="' +
+      (year === value) + '">' + value + '</button>').join('');
+    return '<section class="prep-paper-mix" aria-labelledby="prepMixTitle"><div class="prep-mix-intro"><h2 id="prepMixTitle">Which core subjects carried the most ' + unit + '?</h2>' +
+      '<p class="prep-mix-description" role="status">' + E(year + ' · ' + description) + '</p>' +
+      (historicalModel.fallbackNote ? '<p class="prep-home-note">' + E(historicalModel.fallbackNote) + '</p>' : '') +
+      '<div class="prep-mix-years" role="group" aria-label="Choose an exam year">' + options + '</div></div>' +
+      '<ol class="prep-mix-rows" aria-label="Highest allocations in ' + year + '">' + paper.filter(row => row.annual[field] > 0).slice(0, 3).map(row => {
+        const count = row.annual[field], size = count / peak, oldSize = previousYear ? (row.previous?.[field] ?? 0) / earlierPeak : size;
+        const url = href({route:'questions', params:{prep:'1', paperYear:year, subject:row.subject}});
+        return '<li><a href="' + E(url) + '" aria-label="' + E('Open ' + row.subject + ' questions from ' + year + ', ' + count + ' ' + unit) + '">' +
+          '<span>' + E(row.subject) + '</span><strong>' + format(count) + ' ' + unit + '</strong>' +
+          '<span class="prep-mix-track" aria-hidden="true"><i style="--mix-scale:' + size + ';--mix-from:' + oldSize + '"></i></span></a></li>';
+      }).join('') + '</ol></section>';
+  }
+
   function guest(session) {
     let priorView;
     try { priorView = globalThis.localStorage?.getItem('gate-primary-view'); } catch {}
@@ -44,7 +79,7 @@ export function createPreparationHomeFeature(bridge, personal) {
     return '<section class="prep-home-hero" aria-labelledby="prepHomeWelcome"><div><h2 id="prepHomeWelcome">Know what to study first.</h2>' +
       '<p>Use past papers to choose a starting point, then open the questions behind it.</p><div class="prep-home-actions">' +
       action({route: 'planner', label: 'Open Study Planner'}, 'button prep-home-primary') +
-      (ready ? action(authRoutes, 'button') : '') + '</div></div></section>' +
+      (ready ? action(authRoutes, 'button') : '') + '</div></div></section>' + paperMix() +
       section('prepHomeExplore', 'Explore GATE EC', toolList(publicTools),
         priorView === 'lab' ? link('lab', 'Resume Research Lab') : '') +
       (ready ? '<p class="prep-home-note">An account saves your goals, study tasks and mock results. The Study Planner and research tools are available to everyone.</p>' : '');
@@ -120,7 +155,7 @@ export function createPreparationHomeFeature(bridge, personal) {
       section('prepHomeUpcoming', 'Upcoming tasks', upcoming(model), link('study-plan', 'Open schedule')) +
       section('prepHomeRevision', 'Revision priorities', revision(model), link('questions', 'Open PYQs')) +
       '</div>' +
-      section('prepHomeMocks', 'Mock performance', mockPerformance(model), link('mocks', 'Open Mock Analytics')) +
+      section('prepHomeMocks', 'Mock performance', mockPerformance(model), link('mocks', 'Open Mock Analytics')) + paperMix() +
       section('prepHomeWorkflow', 'Preparation tools', toolList(tools));
   }
 
@@ -135,6 +170,27 @@ export function createPreparationHomeFeature(bridge, personal) {
   }
 
   async function handleClick(event) {
+    const choice = event.target.closest?.('[data-prep-paper-year]');
+    if (choice) {
+      const year = Number(choice.dataset.prepPaperYear);
+      if (!historicalModel?.years.includes(year)) return;
+      const previous = selectedYear ?? historicalModel.years.at(-1);
+      if (year === previous) return;
+      selectedYear = year;
+      const panel = choice.closest('.prep-paper-mix');
+      if (!panel?.ownerDocument) { bridge.render(); return; }
+      const template = panel.ownerDocument.createElement('template');
+      template.innerHTML = paperMix(previous);
+      const next = template.content;
+      panel.querySelector('.prep-mix-description').textContent = next.querySelector('.prep-mix-description').textContent;
+      for (const button of panel.querySelectorAll('[data-prep-paper-year]')) {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.prepPaperYear) === year));
+      }
+      const list = panel.querySelector('.prep-mix-rows'), updatedList = next.querySelector('.prep-mix-rows');
+      list.innerHTML = updatedList.innerHTML;
+      list.setAttribute('aria-label', updatedList.getAttribute('aria-label'));
+      return;
+    }
     if (!event.target.closest?.('[data-prep-home-retry]')) return;
     const pending = personal.load('dashboard', true);
     bridge.render();

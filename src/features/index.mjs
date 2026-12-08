@@ -89,7 +89,7 @@ window.addEventListener('click',event=>{
 function closeHandledCareerChart(event,handled){if(handled&&event.target.closest?.('#chartDialog'))document.getElementById('chartDialog')?.close();}
 document.addEventListener('click',event=>{study.handleClick(event);const handled=career.handleClick?.(event);closeHandledCareerChart(event,handled);run(handled);run(atlas.handleClick?.(event));run(personal.handleClick?.(event));run(recruitment.handleClick?.(event));run(preparation.handleClick(event));});
 document.addEventListener('change',event=>{study.handleChange?.(event);career.handleChange?.(event);atlas.handleChange?.(event);personal.handleChange?.(event);recruitment.handleChange?.(event);});
-document.addEventListener('input',event=>{career.handleInput?.(event);atlas.handleInput?.(event);recruitment.handleInput?.(event);});
+document.addEventListener('input',event=>{career.handleInput?.(event);atlas.handleInput?.(event);personal.handleInput?.(event);recruitment.handleInput?.(event);});
 document.addEventListener('keydown',event=>{study.handleKeyDown(event);closeHandledCareerChart(event,career.handleKeyDown?.(event));atlas.handleKeyDown?.(event);});
 document.addEventListener('submit',event=>{
  if(event.target.matches('[data-atlas-form]')){event.preventDefault();run(atlas.handleSubmit?.(event));}

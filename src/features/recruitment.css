@@ -266,3 +266,24 @@
 .recruitment-compare-grid>article{box-shadow:none;background-image:none}
 @media(max-width:1050px){.recruitment-primary-filters{grid-template-columns:1.5fr 1fr 1fr}.recruitment-primary-filters>.button{grid-column:1/-1;justify-content:center}.recruitment-advanced-filters>div{grid-template-columns:1fr 1fr}.recruitment-hero{grid-template-columns:1fr}.recruitment-coverage{display:flex;gap:25px;border-left:0;border-top:1px solid var(--border-soft);padding:18px 0 0}.recruitment-coverage>div{flex:1}.recruitment-coverage>div:last-child{display:block;border:0;padding-top:0}.recruitment-coverage>div:last-child strong{font-size:29px;margin:7px 0 5px}.recruitment-coverage small{max-width:30ch}.recruitment-hero{gap:21px}}
 @media(max-width:650px){.recruitment-primary-filters{grid-template-columns:1fr 1fr;gap:14px}.recruitment-primary-filters>label:first-child{grid-column:1/-1}.recruitment-filter-rail>form{padding:18px}.recruitment-advanced-filters>div{grid-template-columns:1fr}.recruitment-advanced-filters summary>span{display:block;margin:3px 0 0}.recruitment-hero h2{font-size:27px;line-height:1.3}.recruitment-hero-actions>.button{flex:1 1 170px;justify-content:center}.recruitment-coverage{gap:16px;flex-wrap:wrap}.recruitment-coverage>div:last-child{flex-basis:100%;display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--border-soft);padding-top:14px}.recruitment-coverage>div:last-child strong{font-size:26px;margin:0}.recruitment-coverage>div:last-child small{max-width:none}.recruitment-pathway{grid-template-columns:minmax(0,1fr);padding:18px}.recruitment-pathway-index{display:none}.recruitment-pathway-actions{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:15px;padding-top:0}.recruitment-pathway h3{font-size:16px}.recruitment-row-meta{gap:5px 12px}.recruitment-meaning-note{font-size:10px}.recruitment-section-title h3{font-size:21px}}
+.recruitment-workspace .recruitment-lens {
+ min-width:0;padding:15px 18px 12px;border:1px solid var(--border);
+ border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow-surface);
+}
+.recruitment-lens-heading,.recruitment-lens-modes {display:flex;align-items:center;gap:8px}
+.recruitment-lens-heading {justify-content:space-between;flex-wrap:wrap}
+.recruitment-lens-heading h3 {margin:0;font:550 16px/1.3 var(--font);letter-spacing:-.025em}
+.recruitment-lens-modes {gap:1px}
+.recruitment-lens-mode {min-height:44px;padding:0 6px;border:0;background:transparent;color:var(--secondary);font:500 12px var(--font);cursor:pointer}
+.recruitment-lens-mode[aria-pressed="true"] {color:var(--text);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:6px}
+.recruitment-lens-options {display:grid;gap:2px}
+.recruitment-lens-options button {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 4px;align-content:center;gap:5px 8px;min-height:44px;padding:4px 7px;border:1px solid transparent;border-radius:5px;background:transparent;text-align:left;color:var(--text);font:500 12px/1.25 var(--font);cursor:pointer}
+.recruitment-lens-options button[aria-pressed="true"] {border-color:var(--lens-color);background:color-mix(in srgb,var(--lens-color) 9%,transparent)}
+.recruitment-lens-options button:hover {background:color-mix(in srgb,var(--lens-color) 8%,var(--surface))}
+.recruitment-lens-options button:disabled {cursor:default}
+.recruitment-lens-options button strong {grid-column:2;grid-row:1;font:500 13px/1 var(--mono);font-variant-numeric:tabular-nums}
+.recruitment-lens-options button i {grid-column:1/-1;grid-row:2;background:var(--border-soft);border-radius:5px;overflow:hidden}
+.recruitment-lens-options button i::after {content:'';display:block;height:4px;background:var(--lens-color);transform:scaleX(var(--share));transform-origin:left}
+.recruitment-lens button:focus-visible {outline:2px solid var(--color-focus);outline-offset:1px}
+.recruitment-hero .recruitment-lens-count {font:400 11px/1.5 var(--mono);color:var(--secondary);margin:7px 7px 0}
+@media(prefers-reduced-motion:no-preference){.recruitment-lens-options button i::after{transition:transform .24s ease-out}}

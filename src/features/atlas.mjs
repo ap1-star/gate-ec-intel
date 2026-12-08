@@ -1,4 +1,5 @@
 import {cutoffBandRows, cutoffSpectrum, patchCutoffSpectrum, roundCutoff} from './cutoff-spectrum.mjs';
+import {breakdownAxis,evidenceBreakdown} from './atlas-breakdown.mjs';
 
 /** Imported public evidence stays separate from candidate records and predictive models. */
 import {comparisonParams} from './career-navigation.mjs';
@@ -6,7 +7,8 @@ const ROUTES={opportunities:'opportunities',placements:'placements',companies:'c
 const NAMES={opportunities:'Nationwide Opportunities',placements:'Placement Intelligence',companies:'Company Intelligence','career-sources':'Career Source Library','gate-reports':'Official GATE Reports','psu-evidence':'Historical PSU Evidence','bits-offers':'BITS Offer Evidence'};
 const DESCRIPTIONS={opportunities:'Compare historical programme cutoffs, round history and explicit degree / paper rules.',placements:'Inspect programme-level placement observations with their original metric, unit and source.',companies:'Research company observations across institutes and seasons without mixing salary definitions.','career-sources':'Trace the imported records to their published source and acquisition snapshot.','gate-reports':'Read official examination report observations separately from rank models and admission cutoffs.','psu-evidence':'Inspect historical recruitment references with their exact score unit and selection stage.','bits-offers':'Explore reported offer observations with their entrance route and evidence limitations.'};
 const CATEGORIES=[['GEN','General / OPEN'],['GEN_EWS','EWS'],['OBC_NCL','OBC-NCL'],['SC','SC'],['ST','ST'],['all','All categories · browse only']];
-const DEFAULTS={score:'',scoreBasis:'entered',rank:'',category:'GEN',year:'all',branch:'all',paper:'EC',degree:'',query:'',institute:'all',result:'all',metric:'all',unit:'all',sourceDataset:'all',sourceKind:'all',sourceType:'all',level:'all',season:'all'};
+const DEFAULTS={score:'',scoreBasis:'entered',rank:'',category:'GEN',year:'all',branch:'all',paper:'EC',degree:'',query:'',institute:'all',result:'all',metric:'all',unit:'all',sourceDataset:'all',sourceKind:'all',sourceType:'all',kind:'all',level:'all',season:'all'};
+const seasonRoute=route=>route==='placements'||route==='companies';
 const CONTEXT_KEYS=['score','category','year','branch','paper','degree','scoreBasis','rank'];
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
 const list=value=>Array.isArray(value)?value:[];
@@ -77,6 +79,7 @@ export function filterAtlasRows(rows,filters,kind='opportunities'){
   }
   if(kind!=='opportunities'&&filters.metric&&filters.metric!=='all'&&text(row.metric)!==text(filters.metric))return false;
   if(kind==='gateReports'&&filters.paper&&filters.paper!=='all'&&!sameCode(row.paper,filters.paper))return false;
+  if(kind==='sources'&&filters.kind&&filters.kind!=='all'&&text(row.kind)!==filters.kind)return false;
   if(query&&!['institute','programme','branch','name','title','paper','round','kind','metric','notes','note','sourceDataset','sourceType','sourceKind','evidenceLabel'].some(key=>text(row[key]).toLowerCase().includes(query)))return false;
   if(kind==='opportunities'&&filters.result&&filters.result!=='all'){
    if(['above','near','below','missing'].includes(filters.result)&&atlasScoreComparison(row,filters).state!==filters.result)return false;
@@ -95,6 +98,8 @@ export function atlasCsv(rows,columns){
 export function createAtlasFeature(bridge,{loader}={}){
  const C=bridge.C,E=C.escape,icon=bridge.icon||(()=>''),state={data:{},band:null,degreeIndex:new Map(),loaded:new Set(),loading:new Map(),errors:new Map(),pages:{},details:{},selected:new Set(),notice:'',filters:{...DEFAULTS},signature:null};
  const eligibilityFilters=()=>({...state.filters,degreeAnyCode:state.degreeIndex.get(text(state.filters.degree))?.anyDegreeCode??null});
+ const groupAxes={},expandedGroups={};
+ let lastCollection;
  const current=()=>Object.hasOwn(ROUTES,bridge.currentRoute?.())?bridge.currentRoute():'opportunities';
  const download=({filename,text:content,mime='text/csv;charset=utf-8'})=>{
   if(bridge.download)return bridge.download({filename,text:content,mime});
@@ -102,14 +107,20 @@ export function createAtlasFeature(bridge,{loader}={}){
  };
  const loadData=loader||bridge.loadAtlas||(()=>fetch(new URL('career-atlas.json',document.baseURI)).then(response=>{if(!response.ok)throw Error('The imported evidence snapshot could not be loaded.');return response.json();}));
  const rowsFor=route=>list(state.data[ROUTES[route]]);
- function readContext(){
+ function readContext(route){
   const params=bridge.params?.()||new URLSearchParams(),signature=params.toString();
+  if(lastCollection&&lastCollection!==route){
+   if(seasonRoute(lastCollection)!==seasonRoute(route)&&!params.has('year'))state.filters.year=DEFAULTS.year;
+   for(const key of ['sourceKind','sourceType','sourceDataset','kind','season','metric','unit','level','query','institute','result'])state.filters[key]=DEFAULTS[key];
+   state.pages[route]=0;
+  }
+  lastCollection=route;
   if(signature===state.signature&&!(current()==='opportunities'&&bridge.enteringRoute?.('opportunities')))return;
   state.signature=signature;
   if(!CONTEXT_KEYS.some(key=>params.has(key)))return;
   state.band=null;state.filters={...DEFAULTS};for(const key of CONTEXT_KEYS)if(params.has(key))state.filters[key]=params.get(key).slice(0,254);state.filters.scoreBasis=params.get('scoreBasis')==='model_approximation'?'model_approximation':'entered';if(params.get('metric')==='air')state.filters.score='';state.pages={};state.details={};
  }
- function contextQuery(target=current()){const query=new URLSearchParams(),seasonRoute=route=>['placements','companies'].includes(route);for(const key of CONTEXT_KEYS)if(state.filters[key]!==''&&state.filters[key]!=='all'&&!(key==='year'&&seasonRoute(target)!==seasonRoute(current())))query.set(key,state.filters[key]);return query.size?'?'+query.toString():'';}
+ function contextQuery(target=current()){const query=new URLSearchParams();for(const key of CONTEXT_KEYS)if(state.filters[key]!==''&&state.filters[key]!=='all'&&!(key==='year'&&seasonRoute(target)!==seasonRoute(current())))query.set(key,state.filters[key]);return query.size?'?'+query.toString():'';}
  const tabLabels={opportunities:'Programmes & rounds',placements:'Placements',companies:'Companies','gate-reports':'GATE reports','psu-evidence':'PSU references','bits-offers':'BITS offers','career-sources':'Sources'};
  const navigation=route=>'<nav class="atlas-navigation" aria-label="Combined career evidence">'+Object.keys(ROUTES).map(id=>'<a href="#'+id+E(contextQuery(id))+'" '+(route===id?'aria-current="page"':'')+'>'+E(tabLabels[id])+'</a>').join('')+'</nav>';
  const button=(action,label,extra='',className='button')=>'<button type="button" class="'+className+'" data-atlas-action="'+action+'" '+extra+'>'+label+'</button>';
@@ -126,11 +137,31 @@ export function createAtlasFeature(bridge,{loader}={}){
   const degrees=list(state.data.degrees).map(row=>[row.code,row.label||row.name||row.code]),papers=list(state.data.paperOptions).map(row=>[row.code,row.label||row.code]);if(!papers.some(([code])=>code==='EC'))papers.unshift(['EC','EC · Electronics and Communication']);
   const primary=kind==='opportunities'?field('score',f.scoreBasis==='model_approximation'?'Approximate model score / 1000':'Your GATE score / 1000',f.score,'type="number" min="0" max="1000" step="any" inputmode="decimal" placeholder="Enter official score"')+select('category','Admission category',CATEGORIES,f.category)+select('year','Evidence year',[['all','All supplied years'],...yearOptions],f.year)+select('branch','Programme family',[['all','All programme families'],...branches],f.branch):field('query',route==='companies'?'Search companies, programmes or institutes':'Search records',f.query,'type="search" maxlength="160" placeholder="Search the evidence"')+(kind==='sources'?'':select('year','Evidence year',[['all','All supplied years'],...yearOptions],f.year))+(kind==='gateReports'?select('paper','GATE paper',[['all','All supplied papers'],...options(rows,'paper')],f.paper)+select('category','Qualifying category',[...CATEGORIES,['PWD','PwD']],f.category):'')+(branches.length?select('branch','Programme family',[['all','All families'],...branches],f.branch):'')+(institutePairs.length?select('institute','Institute',[['all','All institutes'],...institutePairs],f.institute):'');
   const secondary=kind==='opportunities'?field('query','Search programme or institute',f.query,'type="search" maxlength="160" placeholder="VLSI, NIT, city…"')+select('paper','GATE paper',[['all','Choose a paper'],...papers],f.paper)+select('degree','Exact qualifying degree',[['','Not selected · review eligibility'],...degrees],f.degree)+select('institute','Institute',[['all','All institutes'],...institutePairs],f.institute)+select('result','Evidence view',[['all','All source records'],['above','At / above historical reference'],['near','Within 30 score points'],['below','Below historical reference'],['missing','Missing score evidence'],['exact','Exact degree + paper listed'],['review','Eligibility needs review']],f.result):select('metric','Metric type',[['all','Every supplied metric'],...options(rows,'metric')],f.metric);
-  const precision=['sourceDataset','sourceKind','sourceType','level','season','unit'].filter(key=>options(rows,key).length).map(key=>select(key,{sourceDataset:'Imported collection',sourceKind:'Evidence kind',sourceType:'Document type',level:'Programme / institution scope',season:'Placement / offer season',unit:'Original unit'}[key],[['all','All supplied values'],...options(rows,key)],f[key])).join('');
+  const precision=['sourceDataset','sourceKind','sourceType',...(kind==='sources'?['kind']:[]),'level','season','unit'].filter(key=>options(rows,key).length).map(key=>select(key,{sourceDataset:'Imported collection',sourceKind:'Evidence kind',sourceType:'Document type',kind:'Document type',level:'Programme / institution scope',season:'Placement / offer season',unit:'Original unit'}[key],[['all','All supplied values'],...options(rows,key)],f[key])).join('');
   return '<form class="atlas-controls" data-atlas-form="'+route+'"><div class="atlas-controls-top"><span class="atlas-kicker">Your research context</span>'+button('reset','Reset context')+'</div><div class="atlas-primary-fields">'+primary+'</div><details class="atlas-refinements" '+(f.degree||f.query||f.result!=='all'||f.institute!=='all'?'open':'')+'><summary>'+(kind==='opportunities'?'Degree eligibility & precise filters':'Metric filters')+' <span>Keep units and source scope explicit</span></summary><div class="atlas-secondary-fields">'+secondary+precision+'</div></details><div class="atlas-controls-bottom"><p>'+(kind==='opportunities'?(f.scoreBasis==='model_approximation'?'Forwarded score is a model approximation. Replace it with your official GATE score for a direct comparison. ':f.rank&&!f.score?'AIR '+f.rank+' stays separate and was not converted into a score. ':'')+'Historical score clearance is not admission probability. Degree and GATE paper must be listed together.':'Salary, placed share, offers and headcounts retain their original metric and unit. Missing values remain missing.')+'</p><button class="button career-primary" type="submit">Update evidence '+icon('arrow-right')+'</button></div></form>';
  }
  const baseRows=route=>filterAtlasRows(rowsFor(route),eligibilityFilters(),ROUTES[route]);
  const matched=route=>route==='opportunities'?cutoffBandRows(baseRows(route),state.band,roundCutoff):baseRows(route);
+ function collectionChart(route,rows){
+  const axis=breakdownAxis(route,groupAxes[route]),selected=state.filters[axis];
+  const peers=selected==='all'?rows:filterAtlasRows(rowsFor(route),{...state.filters,[axis]:'all'},ROUTES[route]);
+  return evidenceBreakdown({route,axis,rows:peers,selected,expanded:expandedGroups[route],escape:E});
+ }
+ const collectionOutput=(route,rows)=>standardOverview(route,rows)+numericInsights(route,rows)+table(route,rows);
+ function patchCollection(route,focus){
+  const output=globalThis.document?.querySelector?.('[data-atlas-collection="'+route+'"]');
+  const chart=globalThis.document?.querySelector?.('[data-atlas-breakdown="'+route+'"]');
+  if(!output||!chart)return false;
+  const rows=baseRows(route);
+  chart.innerHTML=collectionChart(route,rows);
+  output.innerHTML=collectionOutput(route,rows);
+  if(focus){
+   const controls=chart.querySelectorAll('[data-atlas-action]');
+   const next=[...controls].find(button=>button.dataset.atlasAction===focus.atlasAction&&button.dataset.axis===focus.axis&&button.dataset.value===focus.value);
+   (next||chart.querySelector('[data-atlas-action="group-axis"][aria-pressed="true"]'))?.focus({preventScroll:true});
+  }
+  return true;
+ }
  function programmeSpectrum(rows,unavailable=''){
   const f=state.filters;
   return cutoffSpectrum({rows,readScore:roundCutoff,band:state.band,score:f.category==='all'?null:atlasScoreValue(f.score),approximate:f.scoreBasis==='model_approximation',kind:'round',route:'opportunities',unavailable});
@@ -215,14 +246,15 @@ export function createAtlasFeature(bridge,{loader}={}){
   return true;
  }
  function render(route){
-  readContext();
+  readContext(route);
   const key=ROUTES[route],loaded=state.loaded.has(key),failed=state.errors.has(key),rows=loaded?baseRows(route):[],programme=route==='opportunities';
   let body;
   if(failed)body='<section class="atlas-error" role="alert"><h2>Evidence snapshot could not be loaded</h2><p>'+E(state.errors.get(key))+'</p>'+button('retry','Retry snapshot','data-atlas-route="'+route+'"')+'</section>';
   else if(!loaded)body=C.LoadingSkeleton({label:'Loading imported '+tabLabels[route].toLowerCase()+' evidence'});
-  else body=controls(route)+(state.notice?'<p class="atlas-notice" role="status">'+E(state.notice)+'</p>':'')+(programme?'<div class="atlas-programme-output" data-atlas-programmes>'+programmeOutput(rows)+'</div>':standardOverview(route,rows)+numericInsights(route,rows)+table(route,rows))+statusNote();
+  else body=controls(route)+(state.notice?'<p class="atlas-notice" role="status">'+E(state.notice)+'</p>':'')+(programme?'<div class="atlas-programme-output" data-atlas-programmes>'+programmeOutput(rows)+'</div>':'<div class="atlas-collection-output" data-atlas-collection="'+route+'">'+collectionOutput(route,rows)+'</div>')+statusNote();
   const masthead=programme?'<section class="atlas-admissions-masthead" aria-labelledby="atlasAdmissionsTitle"><div><h2 id="atlasAdmissionsTitle">Find a programme</h2><p>Browse historical rounds from Score Line and GATE Seat Map. Each bar counts closing scores in a 50-point range.</p><a data-admissions-explorer href="#admissions?'+E(comparisonParams(state.filters).toString())+'">Open Admissions Explorer '+icon('arrow-up-right')+'</a></div>'+programmeSpectrum(rows,failed?'Score references could not be loaded.':loaded?'':'Loading historical closing scores…')+'</section>':'';
-  return '<div class="atlas-workspace" data-atlas-route="'+route+'">'+masthead+navigation(route)+body+'</div>';
+  const graph=loaded&&!failed&&!programme?'<div data-atlas-breakdown="'+route+'">'+collectionChart(route,rows)+'</div>':'';
+  return '<div class="atlas-workspace" data-atlas-route="'+route+'">'+masthead+navigation(route)+graph+body+'</div>';
  }
  async function load(route=current(),force=false){
   if(!Object.hasOwn(ROUTES,route))return;const key=ROUTES[route];if(!force&&state.loaded.has(key))return;if(state.loading.has(key))return state.loading.get(key);
@@ -244,6 +276,8 @@ export function createAtlasFeature(bridge,{loader}={}){
   }else state.band=null;
   if(['score','query'].includes(fieldName)&&current()==='opportunities'){
    state.pages.opportunities=0;delete state.details.opportunities;patchProgrammes();
+  }else if(fieldName==='query'){
+   const route=current();state.pages[route]=0;delete state.details[route];patchCollection(route);
   }
   return true;
  }
@@ -251,6 +285,7 @@ export function createAtlasFeature(bridge,{loader}={}){
   const target=event.target;if(target?.dataset?.atlasCompare!==undefined){const id=target.dataset.atlasCompare;if(!rowsFor('opportunities').some(row=>row.id===id))return false;if(target.checked){if(state.selected.size>=4){state.notice='Compare up to four source records. Remove a selection before adding another.';}else state.selected.add(id);}else state.selected.delete(id);bridge.render();return true;}
   if(!handleInput(event))return false;
   if(current()==='opportunities'&&['score','query'].includes(target.dataset.atlasField))return true;
+  if(current()!=='opportunities'&&target.dataset.atlasField==='query')return true;
   state.pages={};state.details={};
   if(current()!=='opportunities'||!patchProgrammes())bridge.render();
   return true;
@@ -258,6 +293,26 @@ export function createAtlasFeature(bridge,{loader}={}){
  function handleSubmit(event){if(!event.target?.dataset?.atlasForm)return false;event.preventDefault?.();const previousScore=state.filters.score,values=new FormData(event.target);for(const [key,value] of values)if(Object.hasOwn(DEFAULTS,key))state.filters[key]=text(value).slice(0,254);if(state.filters.score!==previousScore)state.filters.scoreBasis='entered';state.pages={};state.details={};state.notice='';bridge.render();return true;}
  async function handleClick(event){
   const target=event.target.closest?.('[data-atlas-action]');if(!target)return false;event.preventDefault?.();const action=target.dataset.atlasAction,route=target.dataset.atlasRoute||current();
+  if(route!=='opportunities'&&['group-axis','group-value','group-more','group-clear'].includes(action)){
+   const axis=breakdownAxis(route,groupAxes[route]);
+   if(action==='group-more')expandedGroups[route]=!expandedGroups[route];
+   else if(action==='group-axis'){
+    groupAxes[route]=breakdownAxis(route,target.dataset.axis);
+    expandedGroups[route]=false;
+   }else{
+    const value=target.dataset.value;
+    state.filters[axis]=action==='group-clear'||state.filters[axis]===value?'all':value;
+    state.pages[route]=0;delete state.details[route];
+    const field=globalThis.document?.querySelector?.('[data-atlas-form="'+route+'"] [data-atlas-field="'+axis+'"]');
+    if(field)field.value=state.filters[axis];
+    const navigation=globalThis.document?.querySelector?.('.atlas-navigation');
+    if(navigation)for(const link of navigation.querySelectorAll('a')){
+     const destination=link.hash.slice(1).split('?')[0];link.hash=destination+contextQuery(destination);
+    }
+   }
+   if(!patchCollection(route,target.dataset))bridge.render();
+   return true;
+  }
   if(action==='retry'){await load(route,true);bridge.render();return true;}
   if(action==='band'&&route==='opportunities'&&/^[0-4]$/.test(target.dataset.cutoffBand)){
    const band=Number(target.dataset.cutoffBand);

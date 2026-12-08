@@ -1,5 +1,6 @@
 /** Personal/community views use actual server records, never generated candidate data. */
 import {preparationHandoffHtml,preparationQuestionScope,preparationQuestionsHref,preparationScheduleHref} from './preparation-workflow.mjs';
+import {workload,workloadChart,mockSeries,mockFocus,mockExplorer,previewMockScore} from './personal-explorers.mjs';
 
 const FALLBACK_SUBJECTS=['Analog Circuits','Communications','Control Systems','Digital Circuits','Electromagnetics','Electronic Devices','Engineering Mathematics','General Aptitude','Networks','Signals and Systems'];
 const PRIVATE=new Set(['dashboard','profile','planner','mocks','reminders','admin']);
@@ -17,14 +18,24 @@ export function zonedDateTimeToISO(value,timeZone){
  if([-7200000,-3600000,-1800000,1800000,3600000,7200000].some(delta=>wall(guess+delta)===target))throw Error('That clock time is ambiguous during a timezone change. Choose another time.');
  return new Date(guess).toISOString();
 }
-export function buildStudyTasks(v){
+function scheduleDates(v){
  if(!validCalendarDate(v.startDate)||!validCalendarDate(v.endDate))throw Error('Choose valid calendar dates.');
  const start=Date.parse(v.startDate+'T00:00:00Z'),end=Date.parse(v.endDate+'T00:00:00Z'),days=(end-start)/86400000+1,minutes=Number(v.dailyMinutes);
  if(days<1||days>366)throw Error('Plan dates must be ordered and span at most 366 days.');
  if(!Number.isInteger(minutes)||minutes<5||minutes>720)throw Error('Use 5–720 whole minutes per study day.');
- const subject=String(v.subject||'').trim(),topic=String(v.topic||'').trim();if(!subject||subject.length>100||!topic||topic.length>200)throw Error('Choose a subject and topic of at most 200 characters.');
  if(!['daily','weekly'].includes(v.mode))throw Error('Choose daily or weekly planning.');const weekday=Number(v.weekday);if(v.mode==='weekly'&&(!Number.isInteger(weekday)||weekday<0||weekday>6))throw Error('Choose a weekly study day.');
- const rows=[];for(let t=start;t<=end;t+=86400000){const d=new Date(t);if(v.mode==='weekly'&&d.getUTCDay()!==weekday)continue;rows.push({date:d.toISOString().slice(0,10),subject,topic,minutes});}if(!rows.length)throw Error('The selected weekday is outside these dates.');return rows;
+ const dates=[];for(let t=start;t<=end;t+=86400000){const d=new Date(t);if(v.mode==='weekly'&&d.getUTCDay()!==weekday)continue;dates.push(d.toISOString().slice(0,10));}if(!dates.length)throw Error('The selected weekday is outside these dates.');return dates;
+}
+export function buildStudyTasks(v){
+ const dates=scheduleDates(v),subject=String(v.subject||'').trim(),topic=String(v.topic||'').trim();
+ if(!subject||subject.length>100||!topic||topic.length>200)throw Error('Choose a subject and topic of at most 200 characters.');
+ return dates.map(date=>({date,subject,topic,minutes:Number(v.dailyMinutes)}));
+}
+export function schedulePreview(v){
+ try{
+  const days=scheduleDates(v),minutes=days.length*Number(v.dailyMinutes);
+  return days.length+' '+(days.length===1?'assignment':'assignments')+' · '+minutes.toLocaleString('en')+' planned minutes · '+days[0]+(days.length>1?' to '+days.at(-1):'');
+ }catch(error){return error.message;}
 }
 export function summarizeMockAttempts(input){
  const attempts=[...(Array.isArray(input)?input:[])].filter(a=>Number.isFinite(a.score)&&Number.isFinite(a.total)&&a.total>0&&Number.isFinite(Date.parse(a.takenAt))).sort((a,b)=>Date.parse(a.takenAt)-Date.parse(b.takenAt)).map(a=>({...a,percentage:a.score/a.total*100}));
@@ -36,6 +47,7 @@ export function parseTopicNotes(raw){const lines=String(raw||'').split(/\r?\n/).
 export function createPersonalFeature(bridge){
  const C=bridge.C,E=C.escape,icon=bridge.icon||C.icon;
  const state={generation:0,cache:new Map(),inflight:new Map(),identity:undefined,busy:false,error:'',message:'',drafts:{},expanded:new Set(),replies:new Map(),search:'',subject:'',offset:0,days:28,authView:'login'};
+ let taskScope={status:'all',subject:''},mockMeasure='score',selectedMock=null,chartState=null;
  const session=()=>bridge.session?.()||{status:'unavailable'},owner=s=>s?.user?.isOwner===true,subjects=()=>bridge.subjects?.()||FALLBACK_SUBJECTS;
  const arr=v=>Array.isArray(v)?v:Array.isArray(v?.items)?v.items:[];
  const n=(v,d=0)=>Number.isFinite(v)?new Intl.NumberFormat('en',{maximumFractionDigits:d}).format(v):'—';
@@ -51,7 +63,7 @@ export function createPersonalFeature(bridge){
  const field=(f,key,label,type='text',fallback='',attrs='')=>`<label class="personal-field"><span>${E(label)}</span><input name="${E(key)}" type="${type}" value="${E(draft(f,key,fallback))}" ${attrs}></label>`;
  const select=(f,key,label,pairs,fallback='')=>`<label class="personal-field"><span>${E(label)}</span><select name="${E(key)}">${options(pairs,draft(f,key,fallback))}</select></label>`;
  const submit=label=>`<button class="button personal-primary" type="submit" ${state.busy?'disabled':''}>${state.busy?'Saving…':E(label)}</button>`;
- function resetUser(){state.generation++;state.identity=undefined;state.cache.clear();state.inflight.clear();state.replies.clear();state.expanded.clear();state.drafts={};state.error='';state.message='';state.busy=false;}
+ function resetUser(){state.generation++;state.identity=undefined;state.cache.clear();state.inflight.clear();state.replies.clear();state.expanded.clear();state.drafts={};state.error='';state.message='';state.busy=false;taskScope={status:'all',subject:''};mockMeasure='score';selectedMock=null;chartState=null;}
  function sync(){const s=session(),key=s.status==='authenticated'?String(s.user?.id||s.user?.userId||'authenticated'):'none';if(state.identity!==key){resetUser();state.identity=key;}return s;}
 
  const notices=()=> (state.error?`<div class="personal-notice personal-notice-error" role="alert">${E(state.error)}</div>`:'')+(state.message?`<div class="personal-notice" role="status">${E(state.message)}</div>`:'');
@@ -119,6 +131,21 @@ export function createPersonalFeature(bridge){
   const label=scope.topic||scope.subtopic?'Practice PYQs':'Browse subject questions';
   return '<a class="text-link prep-table-link" href="'+E(preparationQuestionsHref(scope))+'">'+label+'</a>'+(scope.unmatchedTopic?'<small>No exact PYQ tag for this assignment.</small>':'');
  }
+ function taskLedger(tasks){
+  if(!tasks.length)return empty('No saved tasks','A plan appears here only after it is stored successfully.');
+  const model=workload(tasks,taskScope.status,taskScope.subject),practiceByAssignment=new Map();
+  const cells=model.rows.map(t=>{
+   const key=JSON.stringify([t.subject,t.topic]);
+   if(!practiceByAssignment.has(key))practiceByAssignment.set(key,practiceLink(t.subject,t.topic));
+   return '<tr><td>'+E(t.date||t.plannedDate)+'</td><td>'+E(t.subject)+'<small>'+E(t.topic)+'</small></td><td>'+n(t.minutes)+' min</td><td>'+practiceByAssignment.get(key)+'</td><td>'+button('toggle-task',t.completed?'Mark incomplete':'Complete task','data-personal-id="'+E(t.id)+'" data-personal-completed="'+!t.completed+'"')+'</td></tr>';
+  });
+  return workloadChart(model,taskScope,E)+'<p class="workload-result" role="status">'+n(cells.length)+' of '+n(tasks.length)+' saved tasks'+(taskScope.subject?' · '+E(taskScope.subject):'')+'</p>'+
+   (cells.length?table(['Date','Assignment','Duration','Practice','Completion'],cells):empty('No tasks in this view','Choose another status or subject to see your saved assignments.'));
+ }
+ function draftSchedulePreview(){
+  const today=localDateValue();
+  return schedulePreview({startDate:draft('planner','startDate',today),endDate:draft('planner','endDate',today),mode:draft('planner','mode','daily'),weekday:draft('planner','weekday',1),dailyMinutes:draft('planner','dailyMinutes',60)});
+ }
  function plannerView(data){
   const tasks=Array.isArray(data?.tasks)?data.tasks:[],complete=tasks.filter(t=>t.completed).length,minutes=tasks.reduce((s,t)=>s+(Number.isFinite(t.minutes)?t.minutes:0),0),params=bridge.params?.()||new URLSearchParams();
   const initialSubject=subjects().includes(params.get('subject'))?params.get('subject'):'';
@@ -137,18 +164,17 @@ export function createPersonalFeature(bridge){
     {href:'#mocks',label:'Mock Analytics'}
    ]
   });
-  const practiceByAssignment=new Map();
-  const practice=task=>{
-   const key=JSON.stringify([task.subject,task.topic]);
-   if(!practiceByAssignment.has(key))practiceByAssignment.set(key,practiceLink(task.subject,task.topic));
-   return practiceByAssignment.get(key);
-  };
-  return handoff+`<div class="metrics personal-metrics-three">${C.StatCard({label:'Scheduled tasks',valueHtml:n(tasks.length),detailHtml:'Stored in your account'})}${C.StatCard({label:'Completed',valueHtml:n(complete),detailHtml:tasks.length?`${n(complete/tasks.length*100,1)}% of scheduled tasks`:'No tasks scheduled'})}${C.StatCard({label:'Planned duration',valueHtml:n(minutes)+'<span> min</span>',detailHtml:'Sum of entered task durations'})}</div>`+panel('Build a schedule','Choose the dates on which to repeat this assignment.',`<form data-personal-form="planner"><div class="personal-form-grid">${field('planner','title','Plan title','text','','required minlength="2" maxlength="120"')}${select('planner','mode','Planning pattern',[['daily','Daily'],['weekly','Weekly']],'daily')}${field('planner','startDate','Start date','date',localDateValue(),'required')}${field('planner','endDate','End date','date',localDateValue(),'required')}${field('planner','dailyMinutes','Minutes per study day','number','60','required min="5" max="720" step="1"')}${select('planner','weekday','Weekly study day',[[1,'Monday'],[2,'Tuesday'],[3,'Wednesday'],[4,'Thursday'],[5,'Friday'],[6,'Saturday'],[0,'Sunday']],1)}${select('planner','subject','Subject',subjects(),initialSubject||subjects()[0])}${field('planner','topic','Topic assignment','text',initialTopic,'required maxlength="200"')}</div><p class="personal-form-note">Weekly plans use the selected weekday. Date-only assignments retain their calendar date. Revision delivery uses a separate reminder record.</p><div class="personal-form-actions">${submit('Save study plan')}${link('reminders','Create a revision reminder')}${link('topics','Inspect research topics')}</div></form>`)+panel('Saved task ledger','Completion changes are confirmed by the server.',tasks.length?table(['Date','Assignment','Duration','Practice','Completion'],tasks.map(t=>`<tr><td>${E(t.date||t.plannedDate)}</td><td>${E(t.subject)}<small>${E(t.topic)}</small></td><td>${n(t.minutes)} min</td><td>${practice(t)}</td><td>${button('toggle-task',t.completed?'Mark incomplete':'Complete task',`data-personal-id="${E(t.id)}" data-personal-completed="${!t.completed}"`)}</td></tr>`)):empty('No saved tasks','A plan appears here only after it is stored successfully.'));
+  if(taskScope.subject&&!tasks.some(t=>t.subject===taskScope.subject))taskScope.subject='';
+  const ledger=panel('Saved task ledger','Select a subject to inspect its assignments and planned minutes.','<div data-personal-task-ledger>'+taskLedger(tasks)+'</div>');
+  return handoff+`<div class="metrics personal-metrics-three">${C.StatCard({label:'Scheduled tasks',valueHtml:n(tasks.length),detailHtml:'Stored in your account'})}${C.StatCard({label:'Completed',valueHtml:n(complete),detailHtml:tasks.length?`${n(complete/tasks.length*100,1)}% of scheduled tasks`:'No tasks scheduled'})}${C.StatCard({label:'Planned duration',valueHtml:n(minutes)+'<span> min</span>',detailHtml:'Sum of entered task durations'})}</div>`+(tasks.length?ledger:'')+panel('Build a schedule','Choose the dates on which to repeat this assignment.',`<form data-personal-form="planner"><div class="personal-form-grid">${field('planner','title','Plan title','text','','required minlength="2" maxlength="120"')}${select('planner','mode','Planning pattern',[['daily','Daily'],['weekly','Weekly']],'daily')}${field('planner','startDate','Start date','date',localDateValue(),'required')}${field('planner','endDate','End date','date',localDateValue(),'required')}${field('planner','dailyMinutes','Minutes per study day','number','60','required min="5" max="720" step="1"')}${select('planner','weekday','Weekly study day',[[1,'Monday'],[2,'Tuesday'],[3,'Wednesday'],[4,'Thursday'],[5,'Friday'],[6,'Saturday'],[0,'Sunday']],1)}${select('planner','subject','Subject',subjects(),initialSubject||subjects()[0])}${field('planner','topic','Topic assignment','text',initialTopic,'required maxlength="200"')}</div><output class="schedule-preview" data-personal-preview aria-live="polite"><span>Draft schedule</span><b>${E(draftSchedulePreview())}</b></output><p class="personal-form-note">Weekly plans use the selected weekday. Date-only assignments retain their calendar date. Revision delivery uses a separate reminder record.</p><div class="personal-form-actions">${submit('Save study plan')}${link('reminders','Create a revision reminder')}${link('topics','Inspect research topics')}</div></form>`)+(tasks.length?'':ledger);
  }
- function mockChart(summary){
-  if(!summary.n)return empty('No progress history','Record an actual attempt to see normalized marks over time.');
-  const a=summary.attempts,lo=Math.min(0,...a.map(x=>x.percentage)),hi=Math.max(100,...a.map(x=>x.percentage)),x=i=>48+i*620/Math.max(1,a.length-1),y=v=>225-(v-lo)/(hi-lo||1)*180;
-  return `<svg viewBox="0 0 720 280" role="img" aria-label="Candidate-entered mock score percentage over time">${[0,.5,1].map(p=>`<line class="gridline" x1="48" x2="670" y1="${y(lo+p*(hi-lo))}" y2="${y(lo+p*(hi-lo))}"/><text x="8" y="${y(lo+p*(hi-lo))+4}">${n(lo+p*(hi-lo))}%</text>`).join('')}<polyline data-ui-semantic="accent" data-ui-theme-attr="stroke" fill="none" stroke="var(--accent)" stroke-width="2" points="${a.map((m,i)=>`${x(i)},${y(m.percentage)}`).join(' ')}"/>${a.map((m,i)=>`<circle data-ui-semantic="accent" data-ui-theme-attr="stroke" cx="${x(i)}" cy="${y(m.percentage)}" r="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"><title>${E(m.title)} · ${n(m.score,2)}/${n(m.total)} · ${E(date(m.takenAt))}</title></circle>${a.length<9?`<text x="${x(i)}" y="255" text-anchor="middle">${E(new Date(m.takenAt).toLocaleDateString('en',{month:'short',day:'numeric'}))}</text>`:''}`).join('')}</svg>`;
+ function chartFor(summary){
+  if(!summary.n){chartState=null;return empty('No progress history','Record an actual attempt to see normalized marks over time.');}
+  const attempts=summary.attempts,values=mockSeries(attempts,mockMeasure),minimum=Math.min(0,...values.filter(Number.isFinite));
+  const found=attempts.findIndex(a=>String(a.id)===selectedMock),index=found<0?attempts.length-1:found;
+  chartState={attempts,values,minimum,index,measure:mockMeasure};
+  const focus=mockFocus(attempts[index],index,attempts.length,values[index],mockMeasure,minimum,E);
+  return mockExplorer(attempts,values,chartState,focus,E);
  }
  function mocksView(data){
   const attempts=arr(data?.mocks),deadlines=arr(data?.deadlines),summary=summarizeMockAttempts(attempts),latest=summary.latest;
@@ -162,7 +188,10 @@ export function createPersonalFeature(bridge){
   });
   const metrics=[['Recorded attempts',summary.n,'Your actual entries'],['Mean normalized marks',summary.mean,'Percentage of entered maximum'],['Latest normalized marks',latest?.percentage,'Latest by attempt date'],['First-to-latest change',summary.change,'Percentage points; descriptive only']].map(([label,value,detail])=>C.StatCard({label,valueHtml:n(value,1),detailHtml:E(detail)})).join('');
   const subjectFields=subjects().map(s=>field('mock','subject:'+s,s+' points','number','','step="0.01"')).join('');
-  return handoff+`<div class="metrics">${metrics}</div>`+panel('Record an attempt','Enter results you actually achieved.',`<form data-personal-form="mock"><div class="personal-form-grid">${field('mock','title','Attempt title','text','','required minlength="2" maxlength="120"')}${field('mock','takenAt','Attempt date and time','datetime-local',localDateTimeValue(),'required')}${field('mock','score','Total score','number','','required step="0.01"')}${field('mock','total','Maximum marks','number','100','required min="1" max="1000" step="0.01"')}${field('mock','durationMinutes','Duration (minutes)','number','','required min="1" max="600" step="1"')}</div><details class="personal-details"><summary>Optional subject points and error evidence</summary><div class="personal-form-grid">${subjectFields}${field('mock','correct','Correct responses','number','','min="0" max="1000" step="1"')}${field('mock','incorrect','Incorrect responses','number','','min="0" max="1000" step="1"')}${field('mock','unattempted','Unattempted responses','number','','min="0" max="1000" step="1"')}</div><label class="personal-field"><span>Topic error notes — subject | topic | error count</span><textarea name="topicNotes" rows="3" maxlength="6000" placeholder="Enter only errors you recorded">${E(draft('mock','topicNotes'))}</textarea></label><p class="personal-form-note">If you supply subject points, enter the complete breakdown so it sums to the overall score. Different subject denominators do not establish relative proficiency. Accuracy needs actual response counts; topic analysis uses your explicit error counts.</p></details>${submit('Save actual attempt')}</form>`)+`<div class="personal-grid">${C.ChartPanel({title:'Recorded score history',description:'Normalized by the maximum marks you entered.',bodyHtml:mockChart(summary),footHtml:'Personal, candidate-entered data. No official performance or forecast is implied.'})}${panel('Recorded error topics','Descriptive counts from your explicit notes.',summary.recordedErrors.length?table(['Subject / topic','Errors','Next action'],summary.recordedErrors.map(x=>`<tr><td>${E(x.subject)}<small>${E(x.topic)}</small></td><td>${n(x.errors)}</td><td><div class="prep-inline-actions">${practiceLink(x.subject,x.topic)}<a class="text-link prep-table-link" href="${E(preparationScheduleHref(x.subject,x.topic))}">Schedule revision</a></div></td></tr>`)):empty('No topic error evidence','Add explicit topic error counts before a weakness view can be supported.'))}</div>`+panel('Attempt history','No sample attempts are generated.',summary.n?table(['Attempt / date','Score','Duration','Accuracy'],[...summary.attempts].reverse().map(a=>{const accuracy=summary.accuracy.find(x=>x.id===a.id);return `<tr><td>${E(a.title)}<small>${E(date(a.takenAt,true))}</small></td><td>${n(a.score,2)} / ${n(a.total)}<small>${n(a.percentage,1)}%</small></td><td>${n(a.durationMinutes)} min</td><td>${accuracy?n(accuracy.value,1)+'%':'Not recorded'}</td></tr>`;})):empty('No mock results yet','Your entered history never changes the public research corpus.'))+panel('Next mock deadline','A stored deadline requires an active server runner for delivery.',`<form data-personal-form="deadline"><div class="personal-form-grid">${field('deadline','title','Mock or milestone','text','','required minlength="2" maxlength="160"')}${field('deadline','dueAt','Due date and time','datetime-local','','required')}${select('deadline','mockAttemptId','Link an owned attempt (optional)',[['','No linked attempt'],...attempts.map(a=>[a.id,a.title])],'')}${field('deadline','timezone','Timezone','text',Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Calcutta','required maxlength="80"')}</div>${submit('Save mock deadline')}</form>${deadlines.length?table(['Deadline','Due','Status','Action'],deadlines.map(d=>`<tr><td>${E(d.title)}</td><td>${E(date(d.dueAt,true))}</td><td>${E(d.scheduling||d.status||(d.completed?'complete':'saved'))}</td><td>${button('complete-deadline',d.completed?'Reopen':'Complete',`data-personal-id="${E(d.id)}" data-personal-completed="${!d.completed}"`)}</td></tr>`)):''}`);
+  const chart=C.ChartPanel({title:'Recorded score history',description:'Attempts in date order. Inspect a result to see its marks and error notes.',bodyHtml:chartFor(summary),footHtml:'Score uses each attempt’s maximum marks. Accuracy uses correct and incorrect responses where recorded.'});
+  const accuracies=new Map(summary.accuracy.map(row=>[row.id,row]));
+
+  return handoff+`<div class="metrics">${metrics}</div>`+(summary.n?chart:'')+panel('Record an attempt','Enter results you actually achieved.',`<form data-personal-form="mock"><div class="personal-form-grid">${field('mock','title','Attempt title','text','','required minlength="2" maxlength="120"')}${field('mock','takenAt','Attempt date and time','datetime-local',localDateTimeValue(),'required')}${field('mock','score','Total score','number','','required step="0.01"')}${field('mock','total','Maximum marks','number','100','required min="1" max="1000" step="0.01"')}${field('mock','durationMinutes','Duration (minutes)','number','','required min="1" max="600" step="1"')}</div><output class="schedule-preview" data-personal-mock-preview aria-live="polite"><span>Draft score</span><b>${E(previewMockScore(draft('mock','score'),draft('mock','total',100)))}</b></output><details class="personal-details"><summary>Optional subject points and error evidence</summary><div class="personal-form-grid">${subjectFields}${field('mock','correct','Correct responses','number','','min="0" max="1000" step="1"')}${field('mock','incorrect','Incorrect responses','number','','min="0" max="1000" step="1"')}${field('mock','unattempted','Unattempted responses','number','','min="0" max="1000" step="1"')}</div><label class="personal-field"><span>Topic error notes — subject | topic | error count</span><textarea name="topicNotes" rows="3" maxlength="6000" placeholder="Enter only errors you recorded">${E(draft('mock','topicNotes'))}</textarea></label><p class="personal-form-note">If you supply subject points, enter the complete breakdown so it sums to the overall score. Different subject denominators do not establish relative proficiency. Accuracy needs actual response counts; topic analysis uses your explicit error counts.</p></details>${submit('Save actual attempt')}</form>`)+(summary.n?'':chart)+panel('Recorded error topics','Descriptive counts from your explicit notes.',summary.recordedErrors.length?table(['Subject / topic','Errors','Next action'],summary.recordedErrors.map(x=>`<tr><td>${E(x.subject)}<small>${E(x.topic)}</small></td><td>${n(x.errors)}</td><td><div class="prep-inline-actions">${practiceLink(x.subject,x.topic)}<a class="text-link prep-table-link" href="${E(preparationScheduleHref(x.subject,x.topic))}">Schedule revision</a></div></td></tr>`)):empty('No topic error evidence','Add explicit topic error counts before a weakness view can be supported.'))+panel('Attempt history','No sample attempts are generated.',summary.n?table(['Attempt / date','Score','Duration','Accuracy'],[...summary.attempts].reverse().map(a=>{const accuracy=accuracies.get(a.id);return `<tr><td>${E(a.title)}<small>${E(date(a.takenAt,true))}</small></td><td>${n(a.score,2)} / ${n(a.total)}<small>${n(a.percentage,1)}%</small></td><td>${n(a.durationMinutes)} min</td><td>${accuracy?n(accuracy.value,1)+'%':'Not recorded'}</td></tr>`;})):empty('No mock results yet','Your entered history never changes the public research corpus.'))+panel('Next mock deadline','A stored deadline requires an active server runner for delivery.',`<form data-personal-form="deadline"><div class="personal-form-grid">${field('deadline','title','Mock or milestone','text','','required minlength="2" maxlength="160"')}${field('deadline','dueAt','Due date and time','datetime-local','','required')}${select('deadline','mockAttemptId','Link an owned attempt (optional)',[['','No linked attempt'],...attempts.map(a=>[a.id,a.title])],'')}${field('deadline','timezone','Timezone','text',Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Calcutta','required maxlength="80"')}</div>${submit('Save mock deadline')}</form>${deadlines.length?table(['Deadline','Due','Status','Action'],deadlines.map(d=>`<tr><td>${E(d.title)}</td><td>${E(date(d.dueAt,true))}</td><td>${E(d.scheduling||d.status||(d.completed?'complete':'saved'))}</td><td>${button('complete-deadline',d.completed?'Reopen':'Complete',`data-personal-id="${E(d.id)}" data-personal-completed="${!d.completed}"`)}</td></tr>`)):''}`);
  }
  function remindersView(data){
   const source=data?.reminders||{},rows=arr(source),notifications=arr(data?.notifications),scheduler=source.scheduler||{},preference=data?.profile?.reminderPreference;
@@ -186,6 +215,36 @@ export function createPersonalFeature(bridge){
  async function mutate(action,message,route=current()){if(state.busy)return;const generation=state.generation;state.busy=true;state.error='';state.message='';bridge.render();try{await action();if(generation!==state.generation)return;state.message=message;state.cache.delete('dashboard');await reload(route);}catch(e){if(generation===state.generation)state.error=e?.message||'The action could not be completed.';}finally{if(generation===state.generation){state.busy=false;bridge.render();}}}
  async function loadReplies(id){const generation=state.generation,identity=state.identity;state.replies.set(String(id),{status:'loading'});bridge.render();try{const data=await collectLedger('/api/forum/'+encodeURIComponent(id)+'/replies');if(generation===state.generation&&identity===state.identity)state.replies.set(String(id),{status:'ready',data});}catch(e){if(generation===state.generation&&identity===state.identity)state.replies.set(String(id),{status:'error',error:e?.message||'Replies could not be loaded.'});}if(generation===state.generation&&identity===state.identity)bridge.render();}
  async function handleClick(event){
+  const control=event.target.closest?.('[data-personal-work-status],[data-personal-work-subject],[data-personal-mock-measure]');
+  if(control&&sync().status==='authenticated'){
+   const {personalWorkStatus,personalWorkSubject,personalMockMeasure}=control.dataset;
+   if(personalMockMeasure&&['score','accuracy'].includes(personalMockMeasure)&&chartState){
+    if(personalMockMeasure===mockMeasure)return true;
+    mockMeasure=personalMockMeasure;
+    const html=chartFor({attempts:chartState.attempts,n:chartState.attempts.length});
+    const explorer=control.closest('[data-personal-mock-explorer]');
+    if(explorer?.parentElement){
+     const targets=globalThis.document?.querySelectorAll('[data-personal-mock-explorer]')||[explorer];
+     for(const target of targets){
+      const host=target.parentElement;target.outerHTML=html;
+      if(target===explorer)host.querySelector('[data-personal-mock-measure="'+mockMeasure+'"]')?.focus({preventScroll:true});
+     }
+    }else bridge.render();
+    return true;
+   }
+   const tasks=state.cache.get('planner')?.data?.tasks;
+   if(!Array.isArray(tasks))return false;
+   if(personalWorkStatus&&['all','open','done'].includes(personalWorkStatus))taskScope.status=personalWorkStatus;
+   else if(personalWorkSubject!==undefined&&(personalWorkSubject===''||tasks.some(t=>t.subject===personalWorkSubject)))taskScope.subject=taskScope.subject===personalWorkSubject?'':personalWorkSubject;
+   else return false;
+   const host=control.closest('[data-personal-task-ledger]');
+   if(host){
+    host.innerHTML=taskLedger(tasks);
+    const next=[...host.querySelectorAll('button')].find(b=>personalWorkStatus?b.dataset.personalWorkStatus===personalWorkStatus:b.dataset.personalWorkSubject===personalWorkSubject);
+    (next||host.querySelector('[data-personal-work-status="'+taskScope.status+'"]'))?.focus({preventScroll:true});
+   }else bridge.render();
+   return true;
+  }
   const go=event.target.closest?.('[data-personal-go]');if(go){event.preventDefault();let params={};try{params=JSON.parse(go.dataset.personalParams||'{}');}catch{}if(go.dataset.personalGo===current())await reload();else bridge.navigate(go.dataset.personalGo,params);return true;}
   const range=event.target.closest?.('[data-personal-days]');if(range){state.days=Number(range.dataset.personalDays);await reload('admin');return true;}
   const t=event.target.closest?.('[data-personal-action]');if(!t)return false;event.preventDefault();const action=t.dataset.personalAction,id=t.dataset.personalId;
@@ -229,5 +288,39 @@ export function createPersonalFeature(bridge){
    else if(name==='reply'){const id=form.dataset.personalThread;await mutate(async()=>{await api('/api/forum/'+encodeURIComponent(id)+'/replies',{method:'POST',body:{body:v.body}});delete state.drafts[key];},'Reply published.','forum');await loadReplies(id);}
   }catch(e){state.error=e?.message||'Check your input and try again.';bridge.render();}return true;
  }
- return {renderers,names,descriptions,load,dashboardState,resetUser,handleClick,handleSubmit,handleChange:()=>false};
+ function exploreInput(event){
+  const target=event.target;
+  if(target?.dataset?.personalMockIndex!==undefined&&sync().status==='authenticated'&&chartState){
+   const {attempts,values,minimum}=chartState,index=Number(target.value);
+   if(!Number.isInteger(index)||index<0||index>=attempts.length)return false;
+   selectedMock=String(attempts[index].id);
+   if(index===chartState.index)return true;
+   chartState.index=index;
+   const focus=mockFocus(attempts[index],index,attempts.length,values[index],mockMeasure,minimum,E);
+   for(const root of globalThis.document?.querySelectorAll('[data-personal-mock-explorer]')||[]){
+    const cursor=root.querySelector('[data-mock-cursor]'),bead=root.querySelector('[data-mock-bead]'),slider=root.querySelector('[data-personal-mock-index]');
+    cursor.setAttribute('x1',focus.x);cursor.setAttribute('x2',focus.x);
+    bead.setAttribute('cx',focus.x);bead.setAttribute('cy',focus.y??0);bead.setAttribute('visibility',focus.y===null?'hidden':'visible');
+    root.querySelector('[data-mock-description]').textContent=focus.announcement;
+    slider.value=String(index);slider.setAttribute('aria-valuetext',focus.announcement);root.querySelector('[data-mock-detail]').innerHTML=focus.detail;
+   }
+   return true;
+  }
+  const form=target?.form;
+  if(!['planner','mock'].includes(form?.dataset.personalForm)||sync().status!=='authenticated')return false;
+  if(!target.name)return false;
+  if(form.dataset.personalForm==='mock'){
+   state.drafts.mock={...state.drafts.mock,[target.name]:target.value};
+   if(target.name==='score'||target.name==='total'){
+    const preview=form.querySelector('[data-personal-mock-preview] b');
+    if(preview)preview.textContent=previewMockScore(form.elements.score.value,form.elements.total.value);
+   }
+   return true;
+  }
+  state.drafts.planner={...state.drafts.planner,[target.name]:target.value};
+  const preview=form.querySelector('[data-personal-preview] b');
+  if(preview)preview.textContent=draftSchedulePreview();
+  return true;
+ }
+ return {renderers,names,descriptions,load,dashboardState,resetUser,handleClick,handleSubmit,handleChange:exploreInput,handleInput:exploreInput};
 }

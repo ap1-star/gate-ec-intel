@@ -6,6 +6,8 @@ const PRIVATE_ROUTES=new Set(['recruitment-preferences','recruitment-saved','rec
 const CHANNELS=['in_app','email','push','whatsapp','sms'];
 const CHANNEL_NAMES={in_app:'In-app notifications',email:'Email',push:'Browser push',whatsapp:'WhatsApp',sms:'SMS'};
 const ROUTE_NAMES={gate:'GATE-based',independent_exam:'Independent exam',direct:'Direct technical recruitment',mixed:'GATE / independent routes'};
+const NOTICE_GROUPS={open:'Advertised',future:'Future notice',closed:'Closed / previous cycle',cancelled:'Cancelled / withdrawn'};
+const noticeGroup=notice=>{const status=recruitmentNoticeStatus(notice);return ({historical:'closed',withdrawn:'cancelled'})[status]||status;};
 const sectorLabel=value=>({national:'National technical examinations',scientific:'Scientific & R&D',defence:'Defence research & electronics',space:'Space & aerospace',telecom:'Telecom & computing',psu:'PSU',state:'State technical recruitment',private:'Private engineering'}[value]||String(value||'Technical sector').replaceAll('_',' '));
 const branchLabel=value=>value==='post_specific'?'Post-specific branch review':String(value);
 const DEFAULT_FILTERS={query:'',sector:'all',routeType:'all',branch:'all',state:'all',status:'all',verification:'all',eligibility:'all'};
@@ -36,13 +38,17 @@ export function recruitmentNoticeStatus(notice,{now=new Date()}={}){
  if(['open','advertised','active'].includes(status)&&Number.isFinite(deadline)&&deadline<new Date(now).getTime())return 'closed';
  return {active:'open',advertised:'open',official_future:'future',future_notice:'future',upcoming:'future'}[status]||status;
 }
+function matchesPostAssessment(posts,assessment,profile){
+ if(!assessment||assessment==='all')return true;
+ if(!posts.length)return assessment==='insufficient';
+ return posts.some(post=>{try{return Recruitment.evaluatePostEligibility(post,profile).status===assessment;}catch{return assessment==='insufficient';}});
+}
 export function filterRecruitmentDirectory(entries,filters={},profile={}){
  return list(entries).filter(entry=>{
   if(!isRecruitmentTechnical(entry)||(filters.sector&&filters.sector!=='all'&&entry.sector!==filters.sector)||(filters.routeType&&filters.routeType!=='all'&&entry.routeType!==filters.routeType)||(filters.branch&&filters.branch!=='all'&&!list(entry.branches).some(branch=>String(branch).toLowerCase()===String(filters.branch).toLowerCase()))||(filters.state&&filters.state!=='all'&&!list(entry.states).includes(filters.state))||(filters.verification&&filters.verification!=='all'&&entry.verification?.status!==filters.verification)||(filters.query&&![entry.id,entry.organizationId,labelName(entry),entry.organization,entry.recruitingBody,entry.pathwayTitle,...list(entry.branches)].join(' ').toLowerCase().includes(filters.query.toLowerCase())))return false;
   if(!filters.eligibility||filters.eligibility==='all')return true;
   const posts=list(Recruitment.RECRUITMENT_POSTS).filter(post=>post.pathwayId===entry.id||post.examinationId===entry.id);
-  if(!posts.length)return filters.eligibility==='insufficient';
-  return posts.some(post=>{try{return Recruitment.evaluatePostEligibility(post,profile).status===filters.eligibility;}catch{return filters.eligibility==='insufficient';}});
+  return matchesPostAssessment(posts,filters.eligibility,profile);
  });
 }
 export function recruitmentPreferencesInput(values,{organizationIds=[],examinationIds=[],states=[],routeTypes=[],reminderDays=[]}={}){
@@ -83,7 +89,7 @@ export async function subscribeRecruitmentPush(bridge,{navigator=globalThis.navi
 export function createRecruitmentFeature(bridge){
  const {C,icon}=bridge,E=C.escape;
  const state={catalog:recruitmentFallbackCatalog(),catalogStatus:'idle',catalogError:'',filters:{...DEFAULT_FILTERS},signature:null,selected:[],page:0,publicLoading:null,privateLoading:null,privateStatus:'idle',privateError:'',profile:{...DEFAULT_PROFILE},preferences:deep(DEFAULT_PREFERENCES),capabilities:{},saved:[],notifications:{items:[],unread:0,total:0},draft:null,identity:null,deletedIdentity:null,generation:0,busy:false,message:'',error:'',detail:null,contactMessage:'',noticeCache:new Map()};
- let searchTimer=null;
+ let searchTimer=null,distribution='routeType';
  const current=()=>bridge.currentRoute?.()||'recruitment';
  const session=()=>bridge.session?.()||{status:'unavailable'};
  const signed=()=>session().status==='authenticated';
@@ -125,15 +131,58 @@ export function createRecruitmentFeature(bridge){
  }
  function noticePill(row){const status=recruitmentNoticeStatus(row);return '<span class="recruitment-status status-'+E(status)+'">'+E({open:'Applications advertised',closed:'Closed',cancelled:'Cancelled',withdrawn:'Withdrawn',historical:'Previous cycle',future:'Official future notice',unverified:'Unverified notice',historical_watch:'Historical route · monitor only'}[status]||status.replaceAll('_',' '))+'</span>';}
  function navigation(){return careerNavigation(bridge,'recruitment')+'<nav class="recruitment-navigation" aria-label="Technical recruitment workspaces">'+[['recruitment','Notice explorer'],['technical-exams','Technical examinations'],['recruiters','Organizations'],['recruitment-saved','Saved notices'],['recruitment-notifications','Notifications'],['recruitment-preferences','Your preferences']].map(([id,label])=>'<a href="#'+id+'" '+(current()===id?'aria-current="page"':'')+'>'+label+'</a>').join('')+'<a href="#psu">Historical PSU cutoffs</a></nav>';}
+ function matchingNotices(filters=state.filters){
+  const pathways=matchingExaminations({...filters,query:''});
+  const allowed=new Set(pathways.map(entry=>entry.id));
+  const orgs=new Set(pathways.map(entry=>entry.organizationId));
+  const scoped=['sector','routeType','branch','state','verification','eligibility'].some(key=>filters[key]!=='all');
+  const query=filters.query.toLowerCase();
+  const profile=signed()&&state.privateStatus==='ready'?state.profile:{};
+  return list(state.catalog.notices).filter(row=>{
+   const pathId=row.examinationId||row.pathwayId;
+   if(pathId?!allowed.has(pathId):scoped||!orgs.has(row.organizationId))return false;
+   if(filters.status!=='all'&&noticeGroup(row)!==filters.status)return false;
+   if(!matchesPostAssessment(list(row.posts),filters.eligibility,profile))return false;
+   return !query||[row.title,row.summary,orgName(organization(row.organizationId)),labelName(examination(pathId))].join(' ').toLowerCase().includes(query);
+  });
+ }
+ function lensData(){
+  const notices=distribution==='status'&&current()==='recruitment',field=notices?'status':'routeType';
+  const ready=!notices||state.catalogStatus==='ready';
+  const rows=ready?(notices?matchingNotices({...state.filters,status:'all'}):matchingExaminations({...state.filters,routeType:'all'})):[];
+  const names={...(notices?NOTICE_GROUPS:ROUTE_NAMES)},counts=new Map();
+  for(const row of rows){
+   const key=notices?noticeGroup(row):row.routeType;
+   if(!key)continue;
+   counts.set(key,(counts.get(key)||0)+1);
+   if(!Object.hasOwn(names,key))names[key]=String(key).replaceAll('_',' ');
+  }
+  const selected=state.filters[field],visible=selected==='all'?rows.length:counts.get(selected)||0;
+  const unit=notices?'notices':'pathways';
+  const caption=!ready?'Notice feed unconfirmed':count(visible)+' of '+count(rows.length)+' '+unit+' in scope';
+  return {field,rows,names,counts,selected,caption,ready};
+ }
+ function lensContents(model){
+  const {field,rows,names,counts,selected,caption,ready}=model;
+  const modeButton=(name,label)=>button('lens-mode',label,'data-lens-mode="'+name+'" aria-pressed="'+(field===name)+'"','recruitment-lens-mode');
+  const switches=current()==='recruitment'?'<div class="recruitment-lens-modes" role="group" aria-label="Explore records">'+modeButton('routeType','Pathways')+modeButton('status','Notices')+'</div>':'';
+  const options=Object.entries(names).map(([key,name],i)=>{
+   const n=counts.get(key)||0,share=rows.length?n/rows.length:0;
+   return '<button type="button" data-recruitment-action="lens-filter" data-lens-key="'+E(key)+'" aria-pressed="'+(selected===key)+'" '+(!ready?'disabled':'')+' style="--lens-color:var(--chart-series-'+(1+i%8)+');--share:'+share+'"><span>'+E(name)+'</span><i aria-hidden="true"></i><strong>'+(!ready?'—':count(n))+'</strong></button>';
+  }).join('');
+  return '<div class="recruitment-lens-heading"><h3>'+(field==='status'?'Indexed notice status':'Selection pathways')+'</h3>'+switches+'</div><div class="recruitment-lens-options" role="group" aria-label="Filter '+(field==='status'?'notice status':'selection pathways')+'">'+options+'</div><p class="recruitment-lens-count" role="status">'+E(caption)+'</p>';
+ }
  function publicSummary(){
+  const lens=lensData();
   const ready=state.catalogStatus==='ready',open=list(state.catalog.notices).filter(row=>recruitmentNoticeStatus(row)==='open'&&['verified','official_verified'].includes(verification(row))).length;
-  return '<section class="recruitment-hero"><div><span class="recruitment-kicker">Technical careers / EC · ECE · ETC</span><h2>Choose a route. <em>Know the rules.</em></h2><p>Start with your branch and selection pathway. Compare examinations, read the exact post criteria, then follow the sources that matter to you.</p><div class="recruitment-hero-actions">'+link('technical-exams','Browse technical examinations '+icon('arrow-right'))+link('recruitment-preferences','Set your qualification profile')+'</div></div><div class="recruitment-coverage"><div><span>Indexed pathways</span><strong>'+count(examinations().length)+'</strong></div><div><span>Organizations</span><strong>'+count(organizations().length)+'</strong></div><div><span>Verified advertised notices indexed</span><strong>'+(ready?count(open):'—')+'</strong><small>'+(ready?'Catalogue count; not nationwide vacancy coverage':'Live notice feed not confirmed')+'</small></div></div></section><p class="recruitment-meaning-note">A pathway is a route to monitor. An indexed organization is not a current opening. Eligibility belongs to an exact post and notice cycle.</p>';
+  return '<section class="recruitment-hero"><div><span class="recruitment-kicker">Technical careers / EC · ECE · ETC</span><h2>Explore technical recruitment</h2><p>Select a bar to narrow the directory. Browse selection routes, then check the official notice for the post and its exact qualification rules.</p><div class="recruitment-hero-actions">'+link('technical-exams','Browse technical examinations '+icon('arrow-right'))+link('recruitment-preferences','Set your qualification profile')+'</div></div><section class="recruitment-lens" data-recruitment-lens data-field="'+lens.field+'" aria-label="Recruitment distribution">'+lensContents(lens)+'</section></section><p class="recruitment-meaning-note">Catalogue coverage · '+count(examinations().length)+' pathways · '+count(organizations().length)+' organizations · '+(ready?count(open)+' verified advertised notices indexed':'Live notice feed not confirmed')+'. Check the individual post for eligibility.</p>';
  }
  function selectFilter(name,label,options){return '<label><span>'+E(label)+'</span><select data-recruitment-filter="'+name+'">'+options.map(item=>{const [value,text]=Array.isArray(item)?item:[item,item];return '<option value="'+E(value)+'" '+(String(state.filters[name])===String(value)?'selected':'')+'>'+E(text)+'</option>';}).join('')+'</select></label>';}
  function filters(){
   const entries=examinations(),unique=key=>[...new Set(entries.flatMap(entry=>Array.isArray(entry[key])?entry[key]:entry[key]?[entry[key]]:[]))].sort();
   const advanced=['sector','state','eligibility','verification','status'].some(key=>state.filters[key]!=='all');
-  return '<section class="recruitment-filter-rail"><form data-recruitment-form="filters"><div class="recruitment-filter-heading"><h3>Your discovery context</h3>'+button('clear-filters','Reset','','text-link')+'</div><div class="recruitment-primary-filters"><label><span>Search technical routes</span><input type="search" data-recruitment-filter="query" value="'+E(state.filters.query)+'" placeholder="Exam, recruiter or technical role" maxlength="160"></label>'+selectFilter('branch','Your branch context',[['all','All technical branches'],...unique('branches').map(value=>[value,branchLabel(value)])])+selectFilter('routeType','Selection pathway',[['all','All pathways'],...Object.entries(ROUTE_NAMES)])+'<button class="button career-primary" type="submit">Update explorer '+icon('arrow-right')+'</button></div><details class="recruitment-advanced-filters" '+(advanced?'open':'')+'><summary>More filters <span>Sector · location · post assessment · evidence</span></summary><div>'+selectFilter('sector','Technical sector',[['all','All sectors'],...unique('sector').map(value=>[value,sectorLabel(value)])])+selectFilter('state','State / authority',[['all','All states and national routes'],...unique('states')])+selectFilter('eligibility','Indexed post assessment',[['all','All post evidence'],['eligible','Eligible under verified criteria'],['potential','Potential · more verification'],['ineligible','Documented post mismatch'],['insufficient','Insufficient information']])+selectFilter('verification','Source review',[['all','All source states'],['official_page_checked','Official page checked'],['official_search_reference','Official reference found'],['unverified','Unverified potential source']])+(current()==='recruitment'?selectFilter('status','Notice lifecycle',[['all','All notice states'],['open','Advertised'],['future','Official future notice'],['closed','Closed / previous cycle'],['cancelled','Cancelled / withdrawn']]):'')+'</div></details></form></section>';
+  const extraStatuses=[...new Set(list(state.catalog.notices).map(noticeGroup))].filter(key=>!Object.hasOwn(NOTICE_GROUPS,key));
+  return '<section class="recruitment-filter-rail"><form data-recruitment-form="filters"><div class="recruitment-filter-heading"><h3>Your discovery context</h3>'+button('clear-filters','Reset','','text-link')+'</div><div class="recruitment-primary-filters"><label><span>Search technical routes</span><input type="search" data-recruitment-filter="query" value="'+E(state.filters.query)+'" placeholder="Exam, recruiter or technical role" maxlength="160"></label>'+selectFilter('branch','Your branch context',[['all','All technical branches'],...unique('branches').map(value=>[value,branchLabel(value)])])+selectFilter('routeType','Selection pathway',[['all','All pathways'],...Object.entries(ROUTE_NAMES)])+'<button class="button career-primary" type="submit">Update explorer '+icon('arrow-right')+'</button></div><details class="recruitment-advanced-filters" '+(advanced?'open':'')+'><summary>More filters <span>Sector · location · post assessment · evidence</span></summary><div>'+selectFilter('sector','Technical sector',[['all','All sectors'],...unique('sector').map(value=>[value,sectorLabel(value)])])+selectFilter('state','State / authority',[['all','All states and national routes'],...unique('states')])+selectFilter('eligibility','Indexed post assessment',[['all','All post evidence'],['eligible','Eligible under verified criteria'],['potential','Potential · more verification'],['ineligible','Documented post mismatch'],['insufficient','Insufficient information']])+selectFilter('verification','Source review',[['all','All source states'],['official_page_checked','Official page checked'],['official_search_reference','Official reference found'],['unverified','Unverified potential source']])+(current()==='recruitment'?selectFilter('status','Notice lifecycle',[['all','All notice states'],...Object.entries(NOTICE_GROUPS),...extraStatuses.map(key=>[key,key.replaceAll('_',' ')])]):'')+'</div></details></form></section>';
  }
  function pathwayRow(entry){
   const selected=state.selected.includes(entry.id);
@@ -163,16 +212,15 @@ export function createRecruitmentFeature(bridge){
  function pageRows(rows){state.page=Math.max(0,Math.min(state.page,Math.ceil(rows.length/12)-1));return rows.slice(state.page*12,(state.page+1)*12);}
  function pagination(total){return '<div class="pagination recruitment-pagination"><span>'+(total?state.page*12+1:0)+'–'+Math.min(total,(state.page+1)*12)+' of '+count(total)+' records</span><div>'+button('page','Previous','data-recruitment-delta="-1" '+(state.page===0?'disabled':''))+button('page','Next','data-recruitment-delta="1" '+((state.page+1)*12>=total?'disabled':''))+'</div></div>';}
  function organizationOutput(){
-  const matching=new Set(matchingExaminations().map(entry=>entry.organizationId)),rows=organizations().filter(entry=>matching.has(entry.id));
-  return '<div class="recruitment-section-title"><div><span class="recruitment-kicker">Recruiter intelligence</span><h3>'+count(rows.length)+' technical organizations</h3><p>A directory listing is a monitoring target, never an assertion of current hiring.</p></div></div><div class="recruitment-organizations">'+rows.map(entry=>{const routes=examinations().filter(row=>row.organizationId===entry.id),open=state.catalogStatus==='ready'?list(state.catalog.notices).filter(row=>row.organizationId===entry.id&&recruitmentNoticeStatus(row)==='open').length:null;return '<article><div class="recruitment-organization-name"><span>'+E(orgName(entry).replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase())+'</span><div><h3>'+E(orgName(entry))+'</h3><p>'+E(sectorLabel(entry.sector||routes[0]?.sector))+'</p></div></div><div class="recruitment-organization-routes">'+routes.map(row=>'<a href="#technical-exams?examId='+E(row.id)+'">'+E(labelName(row))+' '+icon('arrow-up-right')+'</a>').join('')+'</div><div class="recruitment-organization-footer"><span>'+count(routes.length)+' technical routes · '+(open===null?'Notice feed unconfirmed':count(open)+' advertised notices indexed')+'</span>'+button('follow-organization','Follow recruiter','data-recruitment-id="'+E(entry.id)+'"')+'</div>'+source(entry.sourceUrl||routes[0]?.sourceUrl)+'</article>';}).join('')+'</div>';
+  const pathways=matchingExaminations(),matching=new Set(pathways.map(entry=>entry.organizationId)),rows=organizations().filter(entry=>matching.has(entry.id));
+  return '<div class="recruitment-section-title"><div><span class="recruitment-kicker">Recruiter intelligence</span><h3>'+count(rows.length)+' technical organizations</h3><p>A directory listing is a monitoring target, never an assertion of current hiring.</p></div></div><div class="recruitment-organizations">'+rows.map(entry=>{const routes=pathways.filter(row=>row.organizationId===entry.id),open=state.catalogStatus==='ready'?list(state.catalog.notices).filter(row=>row.organizationId===entry.id&&recruitmentNoticeStatus(row)==='open').length:null;return '<article><div class="recruitment-organization-name"><span>'+E(orgName(entry).replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase())+'</span><div><h3>'+E(orgName(entry))+'</h3><p>'+E(sectorLabel(entry.sector||routes[0]?.sector))+'</p></div></div><div class="recruitment-organization-routes">'+routes.map(row=>'<a href="#technical-exams?examId='+E(row.id)+'">'+E(labelName(row))+' '+icon('arrow-up-right')+'</a>').join('')+'</div><div class="recruitment-organization-footer"><span>'+count(routes.length)+' technical routes · '+(open===null?'Notice feed unconfirmed':count(open)+' advertised notices indexed')+'</span>'+button('follow-organization','Follow recruiter','data-recruitment-id="'+E(entry.id)+'"')+'</div>'+source(entry.sourceUrl||routes[0]?.sourceUrl)+'</article>';}).join('')+'</div>';
  }
  function noticeCard(row,saved=false){
   const org=organization(row.organizationId),status=recruitmentNoticeStatus(row),deadline=row.deadlineVerified?date(row.deadlineAt,true,row.deadlineTimezone):row.deadlineDate?row.deadlineDate+' · time and zone not verified':'Verified deadline not supplied';
   return '<article class="recruitment-notice"><div class="recruitment-notice-date"><span>'+E(row.publishedAt?date(row.publishedAt):'Publication date not supplied')+'</span>'+noticePill(row)+'</div><div class="recruitment-notice-copy"><span class="recruitment-kicker">'+E(orgName(org)||row.organizationId)+'</span><h3><a href="#recruitment-detail?noticeId='+E(row.id)+'">'+E(row.title)+'</a></h3><p>'+E(row.summary||'Inspect the official notice, post-specific qualification and source verification before applying.')+'</p><div class="recruitment-row-meta"><span>'+list(row.posts).length+' indexed posts</span><span>'+E(verificationLabel(row))+'</span><span>Checked '+E(date(row.checkedAt,true))+'</span></div></div><div class="recruitment-notice-deadline"><span>Official closing time</span><strong>'+E(deadline)+'</strong><small>'+E(row.deadlineTimezone||'Timezone not supplied')+'</small>'+button(saved?'remove-saved':'save-notice',icon(saved?'circle-check':'plus')+(saved?' Saved':' Save notice'),'data-recruitment-id="'+E(row.id)+'" '+(state.busy?'disabled':''))+(status==='open'?source(row.applicationUrl,'Application link'):'')+'</div></article>';
  }
  function noticesOutput(){
-  const orgs=new Set(matchingExaminations({...state.filters,query:''}).map(entry=>entry.organizationId));
-  const rows=list(state.catalog.notices).filter(row=>orgs.has(row.organizationId)&&(!state.filters.query||[row.title,row.summary,orgName(organization(row.organizationId)),labelName(examination(row.examinationId))].join(' ').toLowerCase().includes(state.filters.query.toLowerCase()))&&(state.filters.status==='all'||recruitmentNoticeStatus(row)===state.filters.status||(state.filters.status==='closed'&&recruitmentNoticeStatus(row)==='historical')||(state.filters.status==='cancelled'&&recruitmentNoticeStatus(row)==='withdrawn')));
+  const rows=matchingNotices();
   const loading=state.catalogStatus==='idle'||state.catalogStatus==='loading',pending=state.catalog.discovery?.pendingReviewCount||0;
   const body=loading?C.LoadingSkeleton({label:'Loading the official notice catalogue'}):state.catalogStatus==='ready'?(rows.length?rows.map(row=>noticeCard(row,state.saved.some(item=>item.noticeId===row.id))).join(''):C.EmptyState({title:'No notices indexed in this scope',description:'This is the current database result, not a claim that no employer is hiring. Explore official technical routes below.'})):C.ErrorState({title:'Public directory available; live notices unavailable',description:state.catalogError||'The recruitment catalogue API has not returned a confirmed response. No vacancies, deadlines or activity counts are substituted.',actionHtml:button('refresh-catalog','Retry official feed')});
   return '<section class="recruitment-notice-ledger"><div class="recruitment-section-title"><div><span class="recruitment-kicker">Official notices / indexed evidence</span><h3>'+(loading?'Loading official notices…':state.catalogStatus==='ready'?count(rows.length)+' matching notices':'The notice feed is not confirmed')+'</h3><p>Publication dates, check timestamps and official deadlines are distinct. Missing dates do not generate reminders.</p></div>'+button('refresh-catalog',icon('rotate-ccw')+' Refresh')+'</div>'+(state.catalogStatus==='ready'&&pending?'<p class="recruitment-note">'+count(pending)+' source links await human review. They are excluded from recruitment notices until verified.</p>':'')+body+'</section><section class="recruitment-route-discovery"><div class="recruitment-section-title"><div><span class="recruitment-kicker">Keep useful sources on your radar</span><h3>Technical routes worth monitoring</h3><p>Historical pathways only. Notifications wait for an official new announcement.</p></div>'+link('technical-exams','All technical examinations '+icon('arrow-right'))+'</div>'+matchingExaminations().slice(0,6).map(pathwayRow).join('')+'</section>';
@@ -252,6 +300,20 @@ export function createRecruitmentFeature(bridge){
   const root=typeof document==='undefined'?null:document.getElementById('recruitmentResults');
   if(!root){bridge.render();return;}
   root.innerHTML=statusMessages()+publicOutput(current());root.classList.remove('recruitment-updated');void root.offsetWidth;root.classList.add('recruitment-updated');
+  const lens=document.querySelector?.('[data-recruitment-lens]');
+  if(!lens)return;
+  const data=lensData(),buttons=lens.querySelectorAll('[data-lens-key]');
+  if(lens.dataset.field!==data.field||buttons.length!==Object.keys(data.names).length||[...buttons].some(button=>!Object.hasOwn(data.names,button.dataset.lensKey))){
+   lens.innerHTML=lensContents(data);lens.dataset.field=data.field;
+  }else{
+   for(const button of buttons){
+    const key=button.dataset.lensKey,n=data.counts.get(key)||0;
+    button.style.setProperty('--share',data.rows.length?n/data.rows.length:0);
+    button.querySelector('strong').textContent=data.ready?count(n):'—';
+    button.setAttribute('aria-pressed',String(data.selected===key));button.disabled=!data.ready;
+   }
+   lens.querySelector('.recruitment-lens-count').textContent=data.caption;
+  }
  }
  async function mutate(operation,message,{preserveDraft=false}={}){
   const generation=sync(),identity=state.identity;if(!signed()||state.deletedIdentity===identity){bridge.navigate('recruitment-preferences');return true;}if(state.busy)return true;
@@ -305,6 +367,21 @@ export function createRecruitmentFeature(bridge){
  }
  function handleClick(event){
   const target=event.target.closest?.('[data-recruitment-action]'),action=target?.dataset?.recruitmentAction,id=target?.dataset?.recruitmentId;if(!action)return false;
+  if(action==='lens-mode'){
+   const mode=target.dataset.lensMode;if(!['routeType','status'].includes(mode)||current()!=='recruitment')return false;
+   distribution=mode;patchPublic();
+   globalThis.document?.querySelector?.('[data-lens-mode="'+mode+'"]')?.focus({preventScroll:true});return true;
+  }
+  if(action==='lens-filter'){
+   const {field,ready,names}=lensData(),key=target.dataset.lensKey;
+   if(!ready||!Object.hasOwn(names,key))return false;
+   state.filters[field]=state.filters[field]===key?'all':key;state.page=0;
+   const select=globalThis.document?.querySelector?.('[data-recruitment-filter="'+field+'"]');
+   if(select)select.value=state.filters[field];patchPublic();
+   const active=globalThis.document?.querySelectorAll?.('[data-lens-key]')||[];
+   for(const button of active)if(button.dataset.lensKey===key)button.focus({preventScroll:true});
+   return true;
+  }
   if(action==='finish-signout'){
    if(state.busy)return true;state.busy=true;state.error='';bridge.render();
    return (async()=>{try{await api(session().capabilities?.credentialAuth?'/api/auth/logout':'/api/dev/logout',{method:'POST',body:{}});await bridge.refreshSession?.();sync();bridge.navigate('recruitment');}catch(error){state.error=error?.message||'Sign-out could not be completed. Try again.';}finally{state.busy=false;bridge.render();}return true;})();

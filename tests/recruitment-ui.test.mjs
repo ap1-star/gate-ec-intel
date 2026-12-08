@@ -53,6 +53,31 @@ test('an in-flight catalogue shows loading and keeps unreviewed source links sep
 });
 const click=(action,id,extras={})=>({target:{closest:()=>({dataset:{recruitmentAction:action,recruitmentId:id,...extras}})}});
 const field=(filter,value)=>({target:{dataset:{recruitmentFilter:filter},value}});
+
+test('pathway bars share the directory filters and distinguish notices for sibling pathways',async()=>{
+ const app=fixture();await app.feature.load('recruitment');
+ app.render('recruitment');app.feature.handleChange(field('query','DRDO'));
+ app.feature.handleClick(click('lens-filter',null,{lensKey:'gate'}));
+ const paths=filterRecruitmentDirectory(TECHNICAL_PATHWAYS,{query:'DRDO',routeType:'gate'});
+ assert(paths.length>0);
+ assert.equal(app.feature.getSnapshot().filters.routeType,'gate');
+ let html=app.feature.renderers.recruitment();
+ assert.match(html,new RegExp(paths.length+' of [0-9]+ pathways in scope'));
+ assert(html.includes('#recruitment-detail?noticeId=drdo_rac_156_2025'));
+ assert(!html.includes('#recruitment-detail?noticeId=drdo_ceptam_11'));
+ app.feature.handleClick(click('lens-mode',null,{lensMode:'status'}));
+ html=app.feature.renderers.recruitment();assert.match(html,/1 of 1 notices in scope/);
+ app.feature.handleClick(click('lens-filter',null,{lensKey:'open'}));
+ html=app.feature.renderers.recruitment();assert.match(html,/0 of 1 notices in scope/);assert.match(html,/No notices indexed in this scope/);
+ app.feature.handleClick(click('lens-filter',null,{lensKey:'open'}));assert.equal(app.feature.getSnapshot().filters.status,'all');
+ app.feature.handleClick(click('lens-mode',null,{lensMode:'routeType'}));app.feature.handleClick(click('lens-filter',null,{lensKey:'gate'}));assert.equal(app.feature.getSnapshot().filters.routeType,'all');
+});
+test('notice distribution keeps unavailable distinct from confirmed zero',async()=>{
+ const app=fixture({failPublic:true});await app.feature.load('recruitment');app.render('recruitment');
+ app.feature.handleClick(click('lens-mode',null,{lensMode:'status'}));
+ const html=app.feature.renderers.recruitment();assert.match(html,/Notice feed unconfirmed/);assert(!html.includes('0 of 0 notices in scope'));
+ assert.equal(app.feature.handleClick(click('lens-filter',null,{lensKey:'open'})),false);
+});
 function form(kind,rows){const target={dataset:{recruitmentForm:kind},rows};target.closest=()=>target;return {target,preventDefault(){}};}
 async function withFormData(callback){const previous=globalThis.FormData;globalThis.FormData=class{constructor(form){this.rows=form.rows;}[Symbol.iterator](){return this.rows[Symbol.iterator]();}getAll(name){return this.rows.filter(([key])=>key===name).map(([,value])=>value);}};try{return await callback();}finally{globalThis.FormData=previous;}}
 

@@ -66,3 +66,29 @@
 @media(max-width:380px){
  .prep-home-metrics{grid-template-columns:minmax(0,1fr)}
 }
+.prep-paper-mix {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;
+ padding:clamp(16px,3vw,28px);border:1px solid var(--border);border-radius:var(--radius-lg);
+ background:linear-gradient(115deg,color-mix(in srgb,var(--chart-series-2) 8%,var(--surface)),var(--surface) 70%);
+}
+.prep-mix-intro h2 {font-size:clamp(19px,2vw,27px);line-height:1.16;letter-spacing:-.035em;max-width:25ch}
+.prep-mix-intro .prep-mix-description {margin:8px 0 12px;color:var(--secondary);font-size:.88rem;line-height:1.45}
+.prep-mix-years {display:flex;flex-wrap:wrap;gap:4px}
+.prep-mix-years button {
+ min-height:44px;min-width:44px;padding:5px 7px;border:1px solid transparent;border-radius:6px;
+ background:transparent;color:var(--secondary);font:500 .76rem var(--mono);cursor:pointer;
+}
+.prep-mix-years button[aria-pressed=true] {color:var(--text);border-color:var(--color-selection-border);background:var(--color-selection)}
+.prep-mix-rows {align-self:center;list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.prep-mix-rows a {display:grid;grid-template-columns:1fr auto;align-content:center;gap:6px 10px;min-height:44px;padding:5px 8px;border-radius:6px}
+.prep-mix-rows a:hover {background:var(--color-selection)}
+.prep-mix-rows a>span:first-child {color:var(--text);font-size:.88rem;text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px}
+.prep-mix-rows strong {color:var(--secondary);font:500 .76rem var(--mono)}
+.prep-mix-track {grid-column:1/-1;height:5px;background:var(--border-soft);border-radius:5px;overflow:hidden}
+.prep-mix-track i {display:block;width:100%;height:100%;background:linear-gradient(90deg,var(--chart-series-2),var(--chart-series-6));transform:scaleX(var(--mix-scale));transform-origin:left}
+.prep-paper-mix :is(a,button):focus-visible {outline:2px solid var(--color-focus);outline-offset:1px}
+@media(prefers-reduced-motion:no-preference) {
+ .prep-mix-track i {animation:prep-mix-year .24s ease-out}
+ @keyframes prep-mix-year {from{transform:scaleX(var(--mix-from))}to{transform:scaleX(var(--mix-scale))}}
+}
+@media(max-width:850px) {.prep-paper-mix{grid-template-columns:minmax(0,1fr);gap:12px}}

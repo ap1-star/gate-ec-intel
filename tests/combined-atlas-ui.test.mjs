@@ -169,3 +169,53 @@ test('Atlas bands use GATE closing scores, include the upper boundary and scope 
  await app.feature.handleClick(click('band',{cutoffBand:'4'}));
  assert.match(app.feature.renderers.opportunities(),/data-atlas-compare="zero"/);
 });
+
+test('placement breakdown, evidence table and CSV share the same intersecting filters',async()=>{
+ const payload=data();
+ const base=payload.placements[0];
+ payload.placements=[
+  {...base,id:'first-rti',sourceType:'RTI',year:'2022-23',programme:'Networks'},
+  {...base,id:'last-rti',sourceType:'RTI',year:'2024-25',programme:'Signals'},
+  {...base,id:'official',sourceType:'Official',year:'2024-25',programme:'Networks'},
+  {...base,id:'unknown',year:'2022-23',programme:'Devices'}
+ ];
+ const app=fixture({payload});
+ app.route('placements');
+ await app.feature.load('placements');
+ const render=()=>app.feature.renderers.placements();
+ assert.match(render(),/aria-label="RTI, 2 records"/);
+ assert.match(render(),/1 record without a recorded document type/);
+ await app.feature.handleClick(click('group-value',{value:'RTI'}));
+ assert.match(render(),/2 records · RTI/);
+ await app.feature.handleClick(click('group-axis',{axis:'season'}));
+ assert.match(render(),/aria-label="2024-25, 1 record"/);
+ await app.feature.handleClick(click('group-value',{value:'2024-25'}));
+ assert.match(render(),/data-atlas-id="last-rti"/);
+ assert.doesNotMatch(render(),/data-atlas-id="(?:first-rti|official)"/);
+ await app.feature.handleClick(click('export'));
+ assert.equal(app.downloads[0].text.split('\r\n').length,2);
+ assert.match(app.downloads[0].text,/"last-rti"/);
+ await app.feature.handleClick(click('group-clear'));
+ app.feature.handleInput({target:{dataset:{atlasField:'query'},value:'Networks'}});
+ assert.match(render(),/data-atlas-id="first-rti"/);
+ assert.doesNotMatch(render(),/data-atlas-id="last-rti"/);
+ app.route('companies');
+ assert.match(app.feature.renderers.companies(),/data-atlas-id="c1"/);
+});
+
+test('source document groups support unknown values and use the same kind as the directory selector',async()=>{
+ const payload=data();
+ payload.sources.push({id:'second',kind:'annual_report',title:'Annual return'});
+ const app=fixture({payload});
+ app.route('career-sources');
+ await app.feature.load('career-sources');
+ const render=()=>app.feature.renderers['career-sources']();
+ assert.match(render(),/2 documents without a recorded collection/);
+ await app.feature.handleClick(click('group-axis',{axis:'kind'}));
+ await app.feature.handleClick(click('group-value',{value:'annual_report'}));
+ assert.match(render(),/1 document · annual report/);
+ assert.match(render(),/data-atlas-field="kind"/);
+ await app.feature.handleClick(click('export'));
+ assert.match(app.downloads[0].text,/"second"/);
+ assert.doesNotMatch(app.downloads[0].text,/"official_cutoff"/);
+});

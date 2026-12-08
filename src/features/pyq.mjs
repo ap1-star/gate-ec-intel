@@ -1,9 +1,27 @@
 import {filterQuestions,relatedQuestions,questionSummary,reconcilePaperReferences,catalogue} from '../domains/pyq/index.mjs';
 import {preparationHandoffHtml,preparationScheduleHref} from './preparation-workflow.mjs';
+const practiceFormats = [['MCQ','Multiple choice'],['MSQ','Multiple select'],['NAT','Numerical answer']];
+function formatDistribution(rows) {
+ const counts=new Map();
+ for(const row of rows)counts.set(row.type,(counts.get(row.type)||0)+1);
+ return {counts,total:rows.length};
+}
+function questionFormatsHtml(distribution,selected) {
+ const {counts,total}=distribution;
+ const readout=selected?((counts.get(selected)||0)+' '+selected+' questions'):(total+' questions across all formats');
+ return '<section class="pyq-format-panel" aria-labelledby="pyqFormatTitle"><div class="pyq-format-head"><div><h2 id="pyqFormatTitle">Practice by question format</h2><p role="status">'+readout+'</p></div>'+
+  (selected?'<button type="button" class="button" data-pyq-action="format" data-pyq-format="">Show all formats</button>':'')+'</div>'+
+  '<div class="pyq-format-choices" role="group" aria-label="Choose a question format">'+practiceFormats.map(([type,label])=>{
+   const n=counts.get(type)||0,share=total?n/total:0;
+   return '<button type="button" data-pyq-action="format" data-pyq-format="'+type+'" aria-pressed="'+(selected===type)+'" aria-label="'+label+', '+n+' questions"'+(!n&&type!==selected?' disabled':'')+'>'+
+    '<span><strong>'+type+'</strong><b>'+n+'</b></span><small>'+label+'</small><i aria-hidden="true"><em style="transform:scaleX('+share+')"></em></i></button>';
+  }).join('')+'</div></section>';
+}
 export function createPyqFeature(bridge){
  const {C,icon}=bridge,E=C.escape;
  const state={topic:'',topicField:'',subtopic:'',type:'',marks:'',source:'',collection:'',display:'table',bookmarks:[],collections:[],loadedFor:null,loading:false,error:'',busy:false,paramsKey:'',preparationLink:false,generation:0,columns:[true,true,true,false,true,true,true,true]};
  const previousColumns=bridge.getPreference?.('gate-pyq-columns',null);
+ let formatBreakdown=null;
  if(Array.isArray(previousColumns)&&previousColumns.length===8&&previousColumns.every(v=>typeof v==='boolean')&&previousColumns.some(Boolean))state.columns=[...previousColumns];
  else{const legacy=bridge.getPreference?.('gate-v5-columns',null);if(Array.isArray(legacy)&&legacy.length===6&&legacy.every(v=>typeof v==='boolean'))state.columns=[legacy[0],legacy[1],true,legacy[2],legacy[3],legacy[4],legacy[5],true];}
  const applyColumns=()=>document.querySelectorAll('.feature-pyq>.panel>.table-scroll table tr').forEach(row=>[...row.children].forEach((cell,i)=>cell.hidden=!state.columns[i]));
@@ -26,7 +44,11 @@ export function createPyqFeature(bridge){
    resetFilters();
    const years=bridge.questions().map(q=>q.year).filter(Number.isInteger);
    const scope=new URLSearchParams({subject:params.get('subject')||'all',quality:'all'});
-   if(years.length){scope.set('from',Math.min(...years));scope.set('to',Math.max(...years));}
+   if(years.length){
+    const year=params.get('paperYear'),singleYear=year!==null&&years.includes(Number(year));
+    scope.set('from',singleYear?Number(year):Math.min(...years));
+    scope.set('to',singleYear?Number(year):Math.max(...years));
+   }
    if(bridge.applyResearchParams)bridge.applyResearchParams(scope);else bridge.applyQuestionParams(scope);
    state.topicField=params.get('topicField')==='reviewed_topic'?'reviewed_topic':'';
   }else if(params.has('subject')||params.has('topic')||params.has('subtopic')){
@@ -37,9 +59,16 @@ export function createPyqFeature(bridge){
   if(params.has('collection')){state.collection=params.get('collection')||'';bridge.setPage(0);}
   state.preparationLink=isPreparationLink;
  }
- function filterRows(rows){return filterQuestions(rows,filters(),state.bookmarks);}
+ function filterRows(rows){
+  // The retained library has already applied year, subject, text, review and difficulty.
+  // Count the alternatives before applying just the active format.
+  const pool=filterQuestions(rows,{...filters(),type:''},state.bookmarks);
+  formatBreakdown=formatDistribution(pool);
+  return state.type?pool.filter(question=>question.type===state.type):pool;
+ }
  function renderQuestions(){
   syncParams();
+  formatBreakdown=null;
   const rows=bridge.rows(),summary=questionSummary(rows),pageSize=15;
   let page=Math.max(0,bridge.page());if(page*pageSize>=rows.length&&page>0){page=Math.max(0,Math.ceil(rows.length/pageSize)-1);bridge.setPage(page);}
   const visible=rows.slice(page*pageSize,page*pageSize+pageSize),topics=topicOptions(),scope=bridge.scopeRows(),subtopics=[...new Set(filterQuestions(scope,{topic:state.topic,topicField:state.topicField}).map(q=>q.microtopic).filter(Boolean))].sort();
@@ -64,7 +93,7 @@ export function createPyqFeature(bridge){
   const collections=authenticated()?'<form class="pyq-collection-form" data-pyq-form="collection"><label>New collection<input name="name" required maxlength="80" placeholder="For example, networks revision"></label><button class="button" '+(state.busy?'disabled':'')+'>Create collection</button><span>Account-owned; no research records are altered.</span></form>':'';
   const links=reconcilePaperReferences();
   const paperTable=C.DataTable({headers:['Paper','Official source','Donor relationship','Audit'],rowsHtml:catalogue.papers.map(p=>{const l=links.find(l=>l.canonicalPaperId===p.id);return '<tr><td class="question-id">'+E(p.id)+'<small>'+p.questionIds.length+' existing question IDs</small></td><td>'+sourceLink(p.sourceUrl,'Master paper')+'</td><td>'+E(l?l.relationship==='exact_official_pdf_url'?'Exact official PDF URL':'Year-qualified archive reference':'Terminal source only')+'</td><td>'+E(l?.legacyKey||'Existing corpus')+'<small>No question records merged or added</small></td></tr>';}).join('')});
-  return '<div class="feature-pyq">'+handoff+metrics+'<div class="pyq-account-strip">'+accountNotice+'</div>'+(state.error?'<div class="feature-feedback" role="alert">'+E(state.error)+' <button class="text-link" data-pyq-action="retry">Retry bookmarks</button></div>':'')+'<section class="panel"><div class="panel-head pyq-library-head"><div><span class="section-eyebrow">Question intelligence</span><h2>Canonical question library</h2><p class="panel-description">Refine the cohort, inspect the source, and explore each question.</p></div><span class="pyq-cohort-count">'+rows.length+' records</span></div>'+toolbar+controls+table+empty+pagination+'</section>'+collections+'<details class="workspace-details"><summary>Official paper index & source reconciliation</summary><p class="pyq-method-note">Five donor full-paper links are mapped separately from the 520 canonical questions. Exact PDF URL matches and archive-only relationships are recorded explicitly; text similarity is never used to merge records.</p>'+paperTable+'</details></div>';
+  return '<div class="feature-pyq">'+metrics+questionFormatsHtml(formatBreakdown||formatDistribution(rows),state.type)+handoff+'<div class="pyq-account-strip">'+accountNotice+'</div>'+(state.error?'<div class="feature-feedback" role="alert">'+E(state.error)+' <button class="text-link" data-pyq-action="retry">Retry bookmarks</button></div>':'')+'<section class="panel"><div class="panel-head pyq-library-head"><div><span class="section-eyebrow">Question intelligence</span><h2>Canonical question library</h2><p class="panel-description">Refine the cohort, inspect the source, and explore each question.</p></div><span class="pyq-cohort-count">'+rows.length+' records</span></div>'+toolbar+controls+table+empty+pagination+'</section>'+collections+'<details class="workspace-details"><summary>Official paper index & source reconciliation</summary><p class="pyq-method-note">Five donor full-paper links are mapped separately from the 520 canonical questions. Exact PDF URL matches and archive-only relationships are recorded explicitly; text similarity is never used to merge records.</p>'+paperTable+'</details></div>';
  }
  async function load(){
   const user=session().user?.id,generation=state.generation;
@@ -98,6 +127,15 @@ export function createPyqFeature(bridge){
   const source=event.target.closest('[data-pyq-source]');if(source){event.stopPropagation();return true;}
   const action=event.target.closest('[data-pyq-action]'),page=event.target.closest('[data-pyq-page]'),display=event.target.closest('[data-pyq-display]');
   if(!action&&!page&&!display)return false;event.preventDefault();event.stopPropagation();
+  if(action?.dataset.pyqAction==='format'){
+   const type=action.dataset.pyqFormat;
+   if(type!==''&&!practiceFormats.some(([key])=>key===type))return false;
+   state.type=state.type===type?'':type;
+   bridge.setPage(0);bridge.render();
+   const focus=type||practiceFormats.find(([key])=>formatBreakdown?.counts.get(key)>0)?.[0];
+   if(focus)globalThis.document?.querySelector('[data-pyq-format="'+focus+'"]')?.focus({preventScroll:true});
+   return true;
+  }
   if(action?.dataset.pyqAction==='bookmark')void toggleBookmark(action.dataset.pyqId);
   if(action?.dataset.pyqAction==='clear'){resetFilters();bridge.render();}
   if(action?.dataset.pyqAction==='retry'){state.loadedFor=null;void load();}

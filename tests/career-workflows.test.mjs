@@ -66,6 +66,25 @@ test('switching the PSU candidate unit clears the number and its model-score pro
  assert.match(html,/No candidate value entered/);
 });
 
+test('historical PSU plot scopes the ledger and updates its marker from the comparison input',()=>{
+ const app=workspace('score=702&category=GEN&scoreBasis=model_approximation');app.feature.renderers.psu();
+ const form={dataset:{careerForm:'psu'}};
+ app.feature.handleInput({target:{value:'900',name:'value',closest:selector=>selector==='[data-career-form="psu"]'?form:null}});
+ let html=app.feature.renderers.psu();
+ assert.match(html,/Your GATE score 900/);assert.match(html,/--candidate-x:90%/);assert(!html.includes('forwarded GATE score'));
+ app.feature.handleClick(click({'data-psu-year':'2021'}));
+ html=app.feature.renderers.psu();
+ assert.match(html,/data-psu-year="2021" aria-pressed="true"/);assert.match(html,/>3<\/strong> matching source rows/);
+ assert(!html.includes('Different metric; comparison not made'));
+ app.feature.handleInput({target:{value:'800',hasAttribute:key=>key==='data-psu-scrub',closest:()=>null}});
+ assert.match(app.feature.renderers.psu(),/Your GATE score 800/);
+ app.feature.handleClick(click({'data-psu-year':'2021'}));
+ assert.match(app.feature.renderers.psu(),/data-psu-year="2021" aria-pressed="false"/);
+ app.setParams('metric=air&candidateMetric=air&rank=316&year=2019');
+ html=app.feature.renderers.psu();
+ assert.match(html,/AIR uses a log scale/);assert(!html.includes('data-psu-scrub'));assert.match(html,/Your AIR 316/);
+});
+
 test('partial PSU links and unsupported candidate units cannot reuse a previous comparison',()=>{
  const app=workspace('score=702&category=GEN&scoreBasis=model_approximation');app.feature.renderers.psu();
  app.setParams('year=2019&category=SC');let html=app.feature.renderers.psu();

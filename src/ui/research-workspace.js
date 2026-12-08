@@ -206,6 +206,54 @@ const moleculeSubjectCodes = {
  'General Aptitude':'GA','Networks':'NET','Signals and Systems':'SIG'
 };
 const moleculeState = {metric:'questions',previous:new Map(),origin:null};
+const paperExplorerRoutes=new Set(['subjects','distributions','explorer','difficulty','compare','audit','reports']);
+const paperExplorerState={year:null,mode:'difficulty',band:null};
+
+function paperExplorer(){
+ const years=scopeYears();
+ const rows=view==='difficulty'?toughRows():view==='explorer'?scope().filter(q=>q.toughness&&q.toughness.score>=researchState.plotLow&&q.toughness.score<=researchState.plotHigh):scope();
+ const byFormat=paperExplorerState.mode==='format';
+ const groupOf=q=>byFormat?q.type||'Unclassified':Number.isFinite(q.toughness?.score)?toughBand(q.toughness.score):'Unclassified';
+ const labels=byFormat?['MCQ','MSQ','NAT']:['Easy','Moderate','Tough'];
+ for(const row of rows){const key=groupOf(row);if(!labels.includes(key))labels.push(key);}
+ const papers=years.map(year=>{
+  const items=rows.filter(q=>q.year===year);
+  const counts=new Map();
+  for(const row of items){const key=groupOf(row);counts.set(key,(counts.get(key)||0)+1);}
+  return {year,items,counts};
+ });
+ const selected=papers.find(p=>p.year===paperExplorerState.year)||papers.findLast(p=>p.items.length)||papers.at(-1);
+ if(!selected)return '';
+ const band=labels.includes(paperExplorerState.band)?paperExplorerState.band:null;
+ const records=selected.items.filter(q=>!band||groupOf(q)===band);
+ const peak=Math.max(1,...papers.map(p=>p.items.length));
+ const series=[2,1,5,4,6];
+ const bars=papers.map(p=>{
+  const detail=labels.map(key=>key+' '+(p.counts.get(key)||0)).join(', ');
+  const segments=labels.map((key,index)=>'<i style="--stratum:var(--chart-series-'+series[index%series.length]+');height:'+100*(p.counts.get(key)||0)/peak+'%"></i>').join('');
+  return '<button type="button" data-paper-year="'+p.year+'" aria-pressed="'+(p===selected)+'" aria-label="'+E(p.year+', '+p.items.length+' questions. '+detail)+'"><span class="paper-strata" aria-hidden="true">'+segments+'</span><span>'+p.year+'</span></button>';
+ }).join('');
+ const buttons=labels.map((label,index)=>'<button type="button" data-paper-band="'+E(label)+'" aria-pressed="'+(label===band)+'"><i style="--stratum:var(--chart-series-'+series[index%series.length]+')" aria-hidden="true"></i>'+E(label)+' <b>'+ (selected.counts.get(label)||0)+'</b></button>').join('');
+ const marks=records.every(q=>Number.isFinite(q.marks))?records.reduce((n,q)=>n+q.marks,0):null;
+ const marksLabel=marks===null?'Marks unavailable':marks+(marks===1?' mark':' marks');
+ return '<section class="paper-explorer" aria-label="Explore papers by year"><div class="paper-intro"><h2>Explore papers by year</h2><div class="paper-mode" role="group" aria-label="Compare papers by">'+[['difficulty','Difficulty'],['format','Question format']].map(([key,name])=>'<button type="button" data-paper-mode="'+key+'" aria-pressed="'+(paperExplorerState.mode===key)+'">'+name+'</button>').join('')+'</div></div>'+
+  '<div class="paper-evidence-grid"><div><div class="paper-years" aria-label="Question counts by paper">'+bars+'</div><p>'+ (byFormat?'Bar height shows question count. Colours show recorded formats.':'Bar height shows question count. Colours show structural difficulty bands.')+'</p></div>'+
+  '<div class="paper-selection"><div class="paper-summary"><strong>'+selected.year+'</strong><span role="status">'+records.length+' '+(band?E(band)+' ':'')+(records.length===1?'question':'questions')+' · '+marksLabel+'</span></div><div class="paper-bands" role="group" aria-label="Inspect a group of questions">'+buttons+'</div>'+
+  (records.length?'<details><summary>Inspect '+records.length+' source '+(records.length===1?'record':'records')+'</summary><div class="paper-records">'+records.map(q=>'<button type="button" data-question="'+E(q.id)+'">'+E(q.id)+' <span>'+E(q.topic_family||q.subject)+'</span></button>').join('')+'</div></details>':'<p>No matching questions in this paper.</p>')+'</div></div></section>';
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('[data-paper-year],[data-paper-mode],[data-paper-band]');
+ if(!button||!paperExplorerRoutes.has(view))return;
+ const {paperYear,paperMode,paperBand}=button.dataset;
+ if(paperYear)paperExplorerState.year=Number(paperYear);
+ if(paperMode){paperExplorerState.mode=paperMode;paperExplorerState.band=null;}
+ if(paperBand)paperExplorerState.band=paperExplorerState.band===paperBand?null:paperBand;
+ const panel=button.closest('.paper-explorer');
+ const key=paperYear?'data-paper-year':paperMode?'data-paper-mode':'data-paper-band';
+ const value=button.getAttribute(key);
+ panel.outerHTML=paperExplorer();
+ for(const item of document.querySelectorAll('.paper-explorer ['+key+']'))if(item.getAttribute(key)===value){item.focus({preventScroll:true});break;}
+});
 
 function researchMolecule(rows,subject) {
  const byYear=subject!=='all',metric=moleculeState.metric;
@@ -258,7 +306,8 @@ function researchMolecule(rows,subject) {
 }
 function researchTitle(route){
  const featured=route==='lab'||route==='monitor';
- const from=featured?$('#from').value:R.years[0],to=featured?$('#to').value:R.years.at(-1),subject=$('#subject').value;
+ const scoped=featured||paperExplorerRoutes.has(route)||route==='scenarios';
+ const from=scoped?$('#from').value:R.years[0],to=scoped?$('#to').value:R.years.at(-1),subject=$('#subject').value;
  const label='GATE EC · '+(from===to?from:from+'–'+to);
  const topic=route==='lab'?labTopic?.topic:null;
  const rows=featured?(topic?labTopic.rows:scope()):[];
@@ -500,7 +549,7 @@ render = function() {
   const navigation=ui.secondaryNavigation();
   const evidence=(view==='planner'?'':studyView?.evidenceHtml(view)||'')+(view==='lab'?studyView?.labTopicHtml?.(labTopic)||'':'')+(view==='evidence'?studyView?.methodologyHtml()||'':'');
   const definitions=view==='lab'?studyView?.helpHtml(view)||'':'';
-  $('#content').innerHTML=(research?navigation+evidence:evidence+navigation)+routeFunctions[view]()+definitions;
+  $('#content').innerHTML=(research?navigation+evidence:evidence+navigation)+(paperExplorerRoutes.has(view)?paperExplorer():'')+routeFunctions[view]()+definitions;
   updateContext();
   hydratePanels();
   window.TerminalVisualization.apply(document.querySelector('#content'),theme);
